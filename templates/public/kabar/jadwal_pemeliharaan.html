@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}Jadwal Pemeliharaan Terjadwal — DCP Portal{% endblock %}
+
+{% block content %}
+<div id="jadwal-pemeliharaan-page"
+     x-data="{ activeStatus: '{{ selected_status }}', searchQuery: '{{ query }}' }"
+     @reset-maint-filters.window="activeStatus = 'Semua'; searchQuery = ''">
+
+  <!-- 1. Editorial Header & Clean Filter Bar (directly on canvas) -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-gutter-lg">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-slate mb-gutter-lg">
+      <a href="/" class="hover:text-primary-hover transition-colors duration-micro-interaction">Beranda</a>
+      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+      <span class="text-on-surface font-semibold" aria-current="page">Jadwal Pemeliharaan</span>
+    </nav>
+
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-lg mb-gutter-xl">
+      <div class="max-w-3xl">
+        <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">
+          Kabar &amp; Status · Dept. IT DCP
+        </span>
+        <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-surface text-balance mb-gutter-sm">
+          Jadwal Pemeliharaan Terjadwal
+        </h1>
+        <p class="font-body text-body-md md:text-body-lg text-on-surface-muted max-w-prose text-pretty">
+          Agenda pemeliharaan sistem terencana dalam zona waktu WIB beserta catatan dampaknya agar unit bisnis dan pengguna dapat bersiap dengan nyaman.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-gutter-md shrink-0">
+        <div class="w-10 h-10 rounded-full bg-primary-tint text-primary-hover flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">calendar_month</span>
+        </div>
+        <div>
+          <p class="font-title text-title-md text-on-surface tabular-nums">{{ upcoming_count }} Agenda Mendatang</p>
+          <p class="font-body text-label-md text-charcoal">Jendela Dini Hari WIB · Tervalidasi RCB</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Transparent Search & Status Filter Strip -->
+    <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-gutter-md"
+         data-aos="fade-up">
+      <div class="relative flex-1 lg:max-w-md flex items-center">
+        <span class="material-symbols-outlined text-title-md text-charcoal absolute left-gutter-md pointer-events-none" aria-hidden="true">search</span>
+        <input id="maint-search-input"
+               type="search"
+               name="q"
+               x-model="searchQuery"
+               hx-get="/partials/maintenance-list"
+               hx-trigger="keyup changed delay:200ms, search"
+               hx-include="#maint-status-input"
+               hx-target="#maintenance-cards-container"
+               hx-indicator="#maint-loading-indicator"
+               placeholder="Cari nama aplikasi atau agenda..."
+               aria-label="Cari jadwal pemeliharaan"
+               class="w-full rounded-full bg-surface/75 border border-border pl-11 pr-10 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-slate focus:border-primary focus:ring-primary">
+        <span id="maint-loading-indicator"
+              class="htmx-indicator material-symbols-outlined text-title-md text-primary-hover animate-spin absolute right-gutter-md pointer-events-none"
+              aria-hidden="true">progress_activity</span>
+        <input id="maint-status-input" type="hidden" name="status" :value="activeStatus">
+      </div>
+
+      <div role="group"
+           aria-label="Filter Status Pemeliharaan"
+           class="flex flex-nowrap items-center gap-gutter-xs overflow-x-auto no-scrollbar shrink-0">
+        {% for opt in status_options %}
+        <button type="button"
+                @click="activeStatus = '{{ opt }}'"
+                hx-get="/partials/maintenance-list"
+                hx-vals='{"status": "{{ opt }}"}'
+                hx-include="#maint-search-input"
+                hx-target="#maintenance-cards-container"
+                hx-indicator="#maint-loading-indicator"
+                :aria-pressed="activeStatus === '{{ opt }}'"
+                :class="activeStatus === '{{ opt }}'
+                  ? 'bg-ink text-on-ink border-ink'
+                  : 'bg-transparent border-border text-charcoal hover:border-primary-hover hover:text-primary-hover'"
+                class="px-gutter-md py-gutter-xs rounded-full border font-label text-label-md whitespace-nowrap shrink-0 transition-colors duration-micro-interaction active:scale-95">
+          {{ opt }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Transparent Timeline List (HTMX Target) -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-gutter-xl">
+    <div id="maintenance-cards-container" data-aos="fade-up">
+      {% include "partials/maintenance_cards.html" %}
+    </div>
+  </section>
+
+  <!-- 3. Bottom Commitment Strip -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-section" data-aos="fade-up">
+    <div class="bg-ink text-on-ink rounded-xl p-gutter-lg md:p-gutter-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-gutter-lg">
+      <div class="max-w-2xl">
+        <span class="font-label text-label-sm uppercase text-primary block mb-gutter-xs">Komitmen High Up Time 99,9%</span>
+        <h2 class="font-headline text-headline-md text-on-ink mb-gutter-xs">Pemeliharaan Terencana di Luar Jam Kerja Bisnis</h2>
+        <p class="font-body text-body-md text-surface-subtle">
+          Setiap agenda melewati persetujuan Release Control Board (RCB), uji Multi DC/DRC, dan pendampingan penuh hingga layanan kembali stabil sebelum pagi hari.
+        </p>
+      </div>
+      <a href="/layanan/keandalan-dan-uptime"
+         class="inline-flex items-center gap-gutter-xs rounded-full bg-primary hover:bg-primary-hover text-on-ink px-gutter-lg py-gutter-sm font-label text-label-md transition-colors duration-micro-interaction active:scale-95 shrink-0">
+        <span>Pelajari Pilar Keandalan</span>
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+  </section>
+
+</div>
+{% endblock %}

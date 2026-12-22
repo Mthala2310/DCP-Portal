@@ -1,0 +1,202 @@
+{% macro ba_status_badge_cls(val) -%}
+  {%- set low = (val or '') | lower -%}
+  {%- if 'pvcs tdk ada' in low and 'deployment tdk ada' in low -%}
+    bg-danger/10 text-danger
+  {%- elif 'tdk ada' in low or 'tidak ada' in low or 'draft' in low or 'belum' in low -%}
+    bg-warning/15 text-warning
+  {%- elif 'ada' in low or 'done' in low or 'selesai' in low or 'lengkap' in low -%}
+    bg-success/10 text-success
+  {%- else -%}
+    bg-surface-subtle text-charcoal
+  {%- endif -%}
+{%- endmacro %}
+
+<div id="ba-live-region" class="flex flex-col gap-gutter-lg" x-init="syncMeta()">
+  {% if ba.data_unavailable %}
+  <div role="status" class="rounded-xl bg-warning/10 border border-warning/30 px-4 py-3 text-sm text-charcoal">
+    <strong>Data Google Sheets belum tersedia.</strong> Periksa koneksi, lalu muat ulang data melalui navbar.
+  </div>
+  {% endif %}
+  <script id="ba-meta-payload" type="application/json">{{ {
+    "year": ba.filters.year,
+    "sistem": ba.filters.sistem,
+    "pic": ba.filters.pic,
+    "status": ba.filters.status,
+    "q": ba.filters.q,
+    "page": ba.page,
+    "sistem_options": ba.sistem_options,
+    "pic_options": ba.pic_options,
+    "status_options": ba.status_options
+  } | tojson }}</script>
+
+  {% if ba["items"] %}
+  <!-- Desktop Table View: 7 Kolom Persis Code.gs readBaDeploymentSheet_ (+ Aksi Edit/Hapus Admin/PIC) -->
+  <div class="hidden md:block bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
+    <div class="px-4 py-2.5 bg-canvas/70 border-b border-border flex items-center justify-between text-xs text-slate">
+      <span>
+        BA Deployment
+        {%- if ba.filters.year != 'Semua' %} · Tahun {{ ba.filters.year }}{% endif -%}
+        {%- if ba.filters.sistem != 'Semua' %} · {{ ba.filters.sistem }}{% endif -%}
+        {%- if ba.filters.pic != 'Semua' %} · PIC: {{ ba.filters.pic }}{% endif -%}
+        {%- if ba.filters.status != 'Semua' %} · {{ ba.filters.status }}{% endif -%}
+      </span>
+      <span class="tabular-nums">
+        Menampilkan <strong class="font-semibold text-on-surface">{{ ba.start_index }}–{{ ba.end_index }}</strong> dari <strong class="font-semibold text-on-surface">{{ ba.filtered_count }}</strong> baris
+      </span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-border font-label text-label-sm uppercase text-slate">
+            <th class="py-3 px-3 w-12">No</th>
+            <th class="py-3 px-3 whitespace-nowrap">Prod Date</th>
+            <th class="py-3 px-3 whitespace-nowrap">Sistem</th>
+            <th class="py-3 px-3 whitespace-nowrap">CR/IR/MR No.</th>
+            <th class="py-3 px-3 min-w-[260px]">Description</th>
+            <th class="py-3 px-3 whitespace-nowrap">PIC</th>
+            <th class="py-3 px-3 min-w-[210px]">Status</th>
+            {% if can_edit %}
+            <th class="py-3 px-3 whitespace-nowrap text-right">Aksi</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border font-body text-xs text-on-surface">
+          {% for item in ba["items"] %}
+          <tr data-row="{{ item | tojson | forceescape }}"
+              @click="openDetail(JSON.parse($el.dataset.row))"
+              class="hover:bg-surface-subtle/50 transition-colors align-top cursor-pointer">
+            <td class="py-3 px-3 text-slate tabular-nums whitespace-nowrap">{{ ba.start_index + loop.index0 }}</td>
+            <td class="py-3 px-3 whitespace-nowrap tabular-nums text-charcoal">{{ item.prod_date or '-' }}</td>
+            <td class="py-3 px-3 whitespace-nowrap font-label font-semibold text-on-surface">{{ item.sistem or '-' }}</td>
+            <td class="py-3 px-3 whitespace-nowrap font-mono text-charcoal tabular-nums">{{ item.cr_ir_mr_no or '-' }}</td>
+            <td class="py-3 px-3 font-medium text-on-surface text-pretty max-w-md">
+              <div class="line-clamp-2">{{ item.description or '-' }}</div>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap text-charcoal">{{ item.pic or '-' }}</td>
+            <td class="py-3 px-3">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-[11px] font-semibold {{ ba_status_badge_cls(item.status) }}">
+                {{ item.status or '-' }}
+              </span>
+            </td>
+            {% if can_edit %}
+            <td class="py-3 px-3 whitespace-nowrap text-right" @click.stop>
+              <div class="inline-flex items-center justify-end gap-1">
+                <button type="button"
+                        data-row="{{ item | tojson | forceescape }}"
+                        @click.stop="openEdit(JSON.parse($el.dataset.row))"
+                        title="Edit BA Deployment"
+                        aria-label="Edit BA Deployment"
+                        class="w-7 h-7 rounded-full hover:bg-primary-tint text-charcoal hover:text-primary-hover inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+                </button>
+                <button type="button"
+                        data-row="{{ item | tojson | forceescape }}"
+                        @click.stop="promptDelete(JSON.parse($el.dataset.row))"
+                        title="Hapus BA Deployment"
+                        aria-label="Hapus BA Deployment"
+                        class="w-7 h-7 rounded-full hover:bg-danger/10 text-slate hover:text-danger inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>
+                </button>
+              </div>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if ba.total_pages > 1 %}
+    <div class="px-4 py-3 bg-canvas/50 border-t border-border flex items-center justify-between gap-gutter-sm text-xs">
+      <span class="font-label text-slate tabular-nums">
+        Hal <strong class="text-on-surface font-semibold">{{ ba.page }}</strong> / {{ ba.total_pages }} · {{ ba.filtered_count }} baris
+      </span>
+      <div class="flex items-center gap-1.5">
+        <button type="button"
+                {% if not ba.has_prev %}disabled{% else %}@click="goToPage({{ ba.page - 1 }})"{% endif %}
+                class="inline-flex items-center gap-0.5 rounded-full border border-border bg-surface hover:bg-surface-subtle px-3 py-1 font-label text-charcoal transition-colors disabled:opacity-40 disabled:pointer-events-none">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_left</span>
+          <span>Prev</span>
+        </button>
+        <button type="button"
+                {% if not ba.has_next %}disabled{% else %}@click="goToPage({{ ba.page + 1 }})"{% endif %}
+                class="inline-flex items-center gap-0.5 rounded-full border border-border bg-surface hover:bg-surface-subtle px-3 py-1 font-label text-charcoal transition-colors disabled:opacity-40 disabled:pointer-events-none">
+          <span>Next</span>
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_right</span>
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Mobile Vertical Stacked Cards (Zero Horizontal Overflow) -->
+  <div class="md:hidden flex flex-col gap-gutter-sm">
+    {% for item in ba["items"] %}
+    <article data-row="{{ item | tojson | forceescape }}"
+             @click="openDetail(JSON.parse($el.dataset.row))"
+             class="bg-surface border border-border rounded-xl p-gutter-md flex flex-col gap-2 cursor-pointer">
+      <div class="flex items-center justify-between gap-gutter-sm text-xs">
+        <span class="font-label text-slate tabular-nums">
+          #{{ ba.start_index + loop.index0 }} · {{ item.prod_date or '-' }}
+        </span>
+        <span class="font-mono font-semibold text-primary-hover tabular-nums">
+          {{ item.cr_ir_mr_no or '-' }}
+        </span>
+      </div>
+
+      <div>
+        <div class="font-label text-xs font-semibold text-charcoal">{{ item.sistem or '-' }}</div>
+        <h3 class="font-title text-label-lg text-on-surface text-pretty mt-0.5">{{ item.description or '-' }}</h3>
+      </div>
+
+      <div>
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-[11px] font-semibold {{ ba_status_badge_cls(item.status) }}">
+          {{ item.status or '-' }}
+        </span>
+      </div>
+
+      <div class="pt-2 border-t border-border/70 flex items-center justify-between gap-gutter-sm text-xs" @click.stop>
+        <span class="text-charcoal truncate">{{ item.pic or '-' }}</span>
+        {% if can_edit %}
+        <div class="inline-flex items-center gap-1 shrink-0">
+          <button type="button"
+                  data-row="{{ item | tojson | forceescape }}"
+                  @click.stop="openEdit(JSON.parse($el.dataset.row))"
+                  class="px-2.5 py-1 rounded-full bg-surface-subtle text-charcoal font-label font-medium">Edit</button>
+          <button type="button"
+                  data-row="{{ item | tojson | forceescape }}"
+                  @click.stop="promptDelete(JSON.parse($el.dataset.row))"
+                  class="px-2.5 py-1 rounded-full bg-danger/10 text-danger font-label font-medium">Hapus</button>
+        </div>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+
+    {% if ba.total_pages > 1 %}
+    <div class="flex items-center justify-between pt-2 text-xs">
+      <span class="font-label text-slate tabular-nums">Hal {{ ba.page }} / {{ ba.total_pages }} ({{ ba.filtered_count }} baris)</span>
+      <div class="flex items-center gap-1.5">
+        <button type="button" {% if not ba.has_prev %}disabled{% else %}@click="goToPage({{ ba.page - 1 }})"{% endif %}
+                class="rounded-full border border-border bg-surface px-3 py-1 font-label text-charcoal disabled:opacity-40">Prev</button>
+        <button type="button" {% if not ba.has_next %}disabled{% else %}@click="goToPage({{ ba.page + 1 }})"{% endif %}
+                class="rounded-full border border-border bg-surface px-3 py-1 font-label text-charcoal disabled:opacity-40">Next</button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="bg-surface border border-border rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+    <span class="material-symbols-outlined text-headline-lg text-slate" aria-hidden="true">verified</span>
+    <p class="font-title text-title-md text-on-surface">Tidak ada data BA Deployment</p>
+    <p class="font-body text-label-md text-slate max-w-md">
+      {% if ba.filters.year != 'Semua' or ba.filters.sistem != 'Semua' or ba.filters.pic != 'Semua' or ba.filters.status != 'Semua' or ba.filters.q %}
+        Coba ubah filter tahun, sistem, status, atau kata kunci pencarian di atas.
+      {% else %}
+        Tambahkan catatan BA Deployment baru untuk mulai melacak berita acara dan status promote PVCS.
+      {% endif %}
+    </p>
+  </div>
+  {% endif %}
+</div>

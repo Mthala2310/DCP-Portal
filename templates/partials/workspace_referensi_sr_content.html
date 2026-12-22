@@ -1,0 +1,278 @@
+{% macro status_dok_badge_cls(val) -%}
+  {%- set low = (val or '') | lower -%}
+  {%- if 'full' in low or 'signed' in low or 'done' in low -%}
+    bg-success/10 text-success
+  {%- elif 'reject' in low or 'tolak' in low -%}
+    bg-danger/10 text-danger
+  {%- elif 'progress' in low -%}
+    bg-warning/15 text-warning
+  {%- else -%}
+    bg-surface-subtle text-charcoal
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro status_sr_badge_cls(val) -%}
+  {%- set low = (val or '') | lower -%}
+  {%- if low == 'done' -%}
+    bg-success/10 text-success
+  {%- elif 'ongoing' in low or 'progress' in low -%}
+    bg-warning/15 text-warning
+  {%- else -%}
+    bg-surface-subtle text-slate
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro jenis_badge_cls(val) -%}
+  {%- set low = (val or '') | lower -%}
+  {%- if 'non' in low -%}
+    bg-surface-subtle text-charcoal
+  {%- else -%}
+    bg-primary-tint text-primary-hover
+  {%- endif -%}
+{%- endmacro %}
+
+<div id="ref-sr-live-region" class="flex flex-col gap-gutter-lg" x-init="syncMeta()">
+  {% if ref_data.data_unavailable %}
+  <div role="status" class="rounded-xl bg-warning/10 border border-warning/30 px-4 py-3 text-sm text-charcoal">
+    <strong>Data Google Sheets belum tersedia.</strong> Periksa koneksi, lalu muat ulang data melalui navbar.
+  </div>
+  {% endif %}
+  <script id="ref-sr-meta-payload" type="application/json">{{ {
+    "jenis": ref_data.filters.jenis,
+    "status_dok": ref_data.filters.status_dok,
+    "status_sr": ref_data.filters.status_sr,
+    "q": ref_data.filters.q,
+    "page": ref_data.page,
+    "jenis_options": ref_data.jenis_options,
+    "pic_options": ref_data.pic_options,
+    "status_dok_options": ref_data.status_dok_options,
+    "status_sr_options": ref_data.status_sr_options
+  } | tojson }}</script>
+
+  {% if ref_data["items"] %}
+  <!-- Desktop Table View: 12 Kolom Sheet List referensi SR MR (+ Aksi Edit/Hapus Admin/PIC) -->
+  <div class="hidden md:block bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
+    <div class="px-4 py-2.5 bg-canvas/70 border-b border-border flex items-center justify-between text-xs text-slate">
+      <span>
+        List referensi SR MR
+        {%- if ref_data.filters.jenis != 'Semua' %} · {{ ref_data.filters.jenis }}{% endif -%}
+        {%- if ref_data.filters.status_dok != 'Semua' %} · Dok: {{ ref_data.filters.status_dok }}{% endif -%}
+        {%- if ref_data.filters.status_sr != 'Semua' %} · SR: {{ ref_data.filters.status_sr }}{% endif -%}
+      </span>
+      <span class="tabular-nums">
+        Menampilkan <strong class="font-semibold text-on-surface">{{ ref_data.start_index }}–{{ ref_data.end_index }}</strong> dari <strong class="font-semibold text-on-surface">{{ ref_data.filtered_count }}</strong> baris
+      </span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-border font-label text-label-sm uppercase text-slate">
+            <th class="py-3 px-3 w-12">No</th>
+            <th class="py-3 px-3 whitespace-nowrap">Tanggal SR</th>
+            <th class="py-3 px-3 whitespace-nowrap">Link Dok</th>
+            <th class="py-3 px-3 min-w-[230px]">Nama Aktifitas</th>
+            <th class="py-3 px-3 whitespace-nowrap">Corp</th>
+            <th class="py-3 px-3 whitespace-nowrap">Jenis SR</th>
+            <th class="py-3 px-3 whitespace-nowrap">Dok Assesment Awal</th>
+            <th class="py-3 px-3 whitespace-nowrap">PIC</th>
+            <th class="py-3 px-3 whitespace-nowrap">Status Dok</th>
+            <th class="py-3 px-3 whitespace-nowrap">Ket Dok</th>
+            <th class="py-3 px-3 whitespace-nowrap">Status SR</th>
+            <th class="py-3 px-3 whitespace-nowrap">Ket SR</th>
+            {% if can_edit %}
+            <th class="py-3 px-3 whitespace-nowrap text-right">Aksi</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border font-body text-xs text-on-surface">
+          {% for item in ref_data["items"] %}
+          <tr data-row="{{ item | tojson | forceescape }}"
+              @click="openDetail(JSON.parse($el.dataset.row))"
+              class="hover:bg-surface-subtle/50 transition-colors align-top cursor-pointer">
+            <td class="py-3 px-3 text-slate tabular-nums whitespace-nowrap">{{ ref_data.start_index + loop.index0 }}</td>
+            <td class="py-3 px-3 whitespace-nowrap tabular-nums text-charcoal">{{ item.tanggal_sr or '-' }}</td>
+            <td class="py-3 px-3 max-w-[180px]" @click.stop>
+              {% if item.link_url %}
+              <a href="{{ item.link_url }}"
+                 target="_blank"
+                 rel="noopener noreferrer"
+                 title="{{ item.link_dok or item.link_url }}"
+                 class="inline-flex items-center gap-1 text-primary-hover hover:underline font-medium max-w-[170px]">
+                <span class="truncate">{{ item.link_dok or 'Buka Dokumen' }}</span>
+                <span class="material-symbols-outlined text-label-md shrink-0" aria-hidden="true">open_in_new</span>
+              </a>
+              {% else %}
+              <span class="text-slate block truncate" title="{{ item.link_dok or '-' }}">{{ item.link_dok or '-' }}</span>
+              {% endif %}
+            </td>
+            <td class="py-3 px-3 font-medium text-on-surface text-pretty min-w-[230px] max-w-[280px]">
+              <div class="line-clamp-2">{{ item.nama_aktifitas or '-' }}</div>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap text-charcoal max-w-[150px]">
+              <span class="block truncate" title="{{ item.corp or '-' }}">{{ item.corp or '-' }}</span>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-label font-semibold {{ jenis_badge_cls(item.jenis_sr) }}">
+                {{ item.jenis_sr or '-' }}
+              </span>
+            </td>
+            <td class="py-3 px-3 text-slate text-pretty min-w-[130px] max-w-[170px]">{{ item.dok_assesment_awal or '-' }}</td>
+            <td class="py-3 px-3 whitespace-nowrap text-charcoal">{{ item.pic or '-' }}</td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-label font-semibold {{ status_dok_badge_cls(item.status_dok) }}">
+                {{ item.status_dok or '-' }}
+              </span>
+            </td>
+            <td class="py-3 px-3 text-slate text-pretty min-w-[140px] max-w-[180px]">
+              <div class="line-clamp-2">{{ item.ket_dok or '-' }}</div>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-label font-semibold {{ status_sr_badge_cls(item.status_sr) }}">
+                {{ item.status_sr or '-' }}
+              </span>
+            </td>
+            <td class="py-3 px-3 text-slate text-pretty min-w-[150px] max-w-[200px]">
+              <div class="line-clamp-2">{{ item.ket_sr or '-' }}</div>
+            </td>
+            {% if can_edit %}
+            <td class="py-3 px-3 whitespace-nowrap text-right" @click.stop>
+              <div class="inline-flex items-center justify-end gap-1">
+                <button type="button"
+                        data-row="{{ item | tojson | forceescape }}"
+                        @click.stop="openEdit(JSON.parse($el.dataset.row))"
+                        title="Edit referensi"
+                        aria-label="Edit referensi"
+                        class="w-7 h-7 rounded-full hover:bg-primary-tint text-charcoal hover:text-primary-hover inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+                </button>
+                <button type="button"
+                        data-row="{{ item | tojson | forceescape }}"
+                        @click.stop="promptDelete(JSON.parse($el.dataset.row))"
+                        title="Hapus referensi"
+                        aria-label="Hapus referensi"
+                        class="w-7 h-7 rounded-full hover:bg-danger/10 text-slate hover:text-danger inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>
+                </button>
+              </div>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if ref_data.total_pages > 1 %}
+    <div class="px-4 py-3 bg-canvas/50 border-t border-border flex items-center justify-between gap-gutter-sm text-xs">
+      <span class="font-label text-slate tabular-nums">
+        Hal <strong class="text-on-surface font-semibold">{{ ref_data.page }}</strong> / {{ ref_data.total_pages }} · {{ ref_data.filtered_count }} baris
+      </span>
+      <div class="flex items-center gap-1.5">
+        <button type="button"
+                {% if not ref_data.has_prev %}disabled{% else %}@click="goToPage({{ ref_data.page - 1 }})"{% endif %}
+                class="inline-flex items-center gap-0.5 rounded-full border border-border bg-surface hover:bg-surface-subtle px-3 py-1 font-label text-charcoal transition-colors disabled:opacity-40 disabled:pointer-events-none">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_left</span>
+          <span>Prev</span>
+        </button>
+        <button type="button"
+                {% if not ref_data.has_next %}disabled{% else %}@click="goToPage({{ ref_data.page + 1 }})"{% endif %}
+                class="inline-flex items-center gap-0.5 rounded-full border border-border bg-surface hover:bg-surface-subtle px-3 py-1 font-label text-charcoal transition-colors disabled:opacity-40 disabled:pointer-events-none">
+          <span>Next</span>
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_right</span>
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Mobile Vertical Stacked Cards (Zero Horizontal Overflow) -->
+  <div class="md:hidden flex flex-col gap-gutter-sm">
+    {% for item in ref_data["items"] %}
+    <article data-row="{{ item | tojson | forceescape }}"
+             @click="openDetail(JSON.parse($el.dataset.row))"
+             class="bg-surface border border-border rounded-xl p-gutter-md flex flex-col gap-2 cursor-pointer">
+      <div class="flex items-center justify-between gap-gutter-sm text-xs">
+        <span class="font-label text-slate tabular-nums">
+          #{{ ref_data.start_index + loop.index0 }} · {{ item.tanggal_sr or '-' }}
+        </span>
+        <div class="flex items-center gap-1.5">
+          {% if item.jenis_sr %}
+          <span class="px-2 py-0.5 rounded-full font-label text-[11px] font-semibold {{ jenis_badge_cls(item.jenis_sr) }}">{{ item.jenis_sr }}</span>
+          {% endif %}
+          {% if item.status_sr %}
+          <span class="px-2 py-0.5 rounded-full font-label font-semibold {{ status_sr_badge_cls(item.status_sr) }}">{{ item.status_sr }}</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div>
+        <h3 class="font-title text-label-lg text-on-surface text-pretty">{{ item.nama_aktifitas or '-' }}</h3>
+        {% if item.corp and item.corp != '-' %}
+        <p class="font-body text-xs text-slate mt-0.5">{{ item.corp }}</p>
+        {% endif %}
+        {% if item.link_url %}
+        <div class="mt-1" @click.stop>
+          <a href="{{ item.link_url }}"
+             target="_blank"
+             rel="noopener noreferrer"
+             class="inline-flex items-center gap-1 text-xs text-primary-hover hover:underline font-medium max-w-full">
+            <span class="material-symbols-outlined text-label-md shrink-0" aria-hidden="true">description</span>
+            <span class="truncate">{{ item.link_dok or 'Buka Dokumen' }}</span>
+            <span class="material-symbols-outlined text-label-md shrink-0" aria-hidden="true">open_in_new</span>
+          </a>
+        </div>
+        {% elif item.link_dok %}
+        <p class="font-body text-xs text-slate mt-0.5 line-clamp-1">{{ item.link_dok }}</p>
+        {% endif %}
+      </div>
+
+      <div class="pt-2 border-t border-border/70 flex items-center justify-between gap-gutter-sm text-xs" @click.stop>
+        <div class="text-charcoal truncate">
+          <span>{{ item.pic or '-' }}</span>
+          {% if item.status_dok %}
+          <span class="text-slate"> · Dok: {{ item.status_dok }}</span>
+          {% endif %}
+        </div>
+        {% if can_edit %}
+        <div class="inline-flex items-center gap-1 shrink-0">
+          <button type="button"
+                  data-row="{{ item | tojson | forceescape }}"
+                  @click.stop="openEdit(JSON.parse($el.dataset.row))"
+                  class="px-2.5 py-1 rounded-full bg-surface-subtle text-charcoal font-label font-medium">Edit</button>
+          <button type="button"
+                  data-row="{{ item | tojson | forceescape }}"
+                  @click.stop="promptDelete(JSON.parse($el.dataset.row))"
+                  class="px-2.5 py-1 rounded-full bg-danger/10 text-danger font-label font-medium">Hapus</button>
+        </div>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+
+    {% if ref_data.total_pages > 1 %}
+    <div class="flex items-center justify-between pt-2 text-xs">
+      <span class="font-label text-slate tabular-nums">Hal {{ ref_data.page }} / {{ ref_data.total_pages }} ({{ ref_data.filtered_count }} baris)</span>
+      <div class="flex items-center gap-1.5">
+        <button type="button" {% if not ref_data.has_prev %}disabled{% else %}@click="goToPage({{ ref_data.page - 1 }})"{% endif %}
+                class="rounded-full border border-border bg-surface px-3 py-1 font-label text-charcoal disabled:opacity-40">Prev</button>
+        <button type="button" {% if not ref_data.has_next %}disabled{% else %}@click="goToPage({{ ref_data.page + 1 }})"{% endif %}
+                class="rounded-full border border-border bg-surface px-3 py-1 font-label text-charcoal disabled:opacity-40">Next</button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="bg-surface border border-border rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+    <span class="material-symbols-outlined text-headline-lg text-slate" aria-hidden="true">folder_off</span>
+    <p class="font-title text-title-md text-on-surface">Tidak ada data Referensi SR MR</p>
+    <p class="font-body text-label-md text-slate max-w-md">
+      {% if ref_data.filters.jenis != 'Semua' or ref_data.filters.status_dok != 'Semua' or ref_data.filters.status_sr != 'Semua' or ref_data.filters.q %}
+        Coba ubah kata kunci pencarian atau reset filter di atas.
+      {% else %}
+        Tambahkan entri baru untuk mulai mencatat referensi dokumen dan status SR.
+      {% endif %}
+    </p>
+  </div>
+  {% endif %}
+</div>

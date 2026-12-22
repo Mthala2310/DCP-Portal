@@ -1,0 +1,486 @@
+{% extends "base.html" %}
+
+{% block title %}To-Do List Multi-Aplikasi — Workspace DCP Portal{% endblock %}
+
+{% block content %}
+<script id="todo-init" type="application/json">{{ {
+  "year": todo.selected_year,
+  "category": todo.selected_category,
+  "status": todo.selected_status,
+  "pic": todo.selected_pic,
+  "q": todo.query,
+  "page": todo.page,
+  "today_iso": todo.today_iso,
+  "default_pic": current_user.nama_lengkap or current_user.username,
+  "pic_options": todo.pic_filter_options,
+  "tab_counts": todo.tab_counts,
+  "sheet_choices": dict(sheet_choices)
+} | tojson }}</script>
+
+<div id="workspace-todos"
+     x-data="{
+       drawerOpen: false,
+       drawerMode: 'create',
+       deleteOpen: false,
+       deleteTarget: null,
+       isLoading: false,
+       year: '2026',
+       category: 'Semua',
+       status: 'Semua',
+       pic: 'Semua',
+       q: '',
+       page: 1,
+       todayIso: '',
+       defaultPic: '',
+       picOptions: ['Semua'],
+       tabCounts: {},
+       sheetChoices: {},
+       form: {
+         item_id: '',
+         category_sheet: 'To Do',
+         tanggal: '',
+         nama_aktifitas: '',
+         status: 'In Progress',
+         tanggal_done: '',
+         pic: '',
+         keterangan: ''
+       },
+       toastOpen: false,
+       toastMsg: '',
+       toastTimer: null,
+       init() {
+         try {
+           const cfg = JSON.parse(document.getElementById('todo-init').textContent);
+           this.year = cfg.year || '2026';
+           this.category = cfg.category || 'Semua';
+           this.status = cfg.status || 'Semua';
+           this.pic = cfg.pic || 'Semua';
+           this.q = cfg.q || '';
+           this.page = Number(cfg.page || 1);
+           this.todayIso = cfg.today_iso || '';
+           this.defaultPic = cfg.default_pic || '';
+           this.picOptions = cfg.pic_options || ['Semua'];
+           this.tabCounts = cfg.tab_counts || {};
+           this.sheetChoices = cfg.sheet_choices || {};
+         } catch (e) {}
+       },
+       syncMeta() {
+         try {
+           const el = document.getElementById('todo-options-payload');
+           if (!el) return;
+           const meta = JSON.parse(el.textContent);
+           if (Array.isArray(meta.pic)) this.picOptions = meta.pic;
+           if (meta.tab_counts && typeof meta.tab_counts === 'object') this.tabCounts = meta.tab_counts;
+           if (meta.page) this.page = Number(meta.page);
+         } catch (e) {}
+       },
+       refreshTodos(resetPage = true) {
+         if (resetPage) this.page = 1;
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('GET', '/workspace/partials/todo', {
+             target: '#todo-live-region',
+             swap: 'outerHTML',
+             values: {
+               year: this.year,
+               category: this.category,
+               status: this.status,
+               pic: this.pic,
+               q: this.q,
+               page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       selectCategory(tabName) {
+         this.category = tabName;
+         this.refreshTodos(true);
+       },
+       goToPage(nextPage) {
+         this.page = Math.max(1, Number(nextPage || 1));
+         this.refreshTodos(false);
+       },
+       changeTodoStatus(itemId, nextStatus) {
+         if (!itemId) return;
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('POST', '/workspace/daily-work/todo/status', {
+             target: '#todo-live-region',
+             swap: 'outerHTML',
+             values: {
+               item_id: itemId,
+               status: nextStatus,
+               active_year: this.year,
+               active_category: this.category,
+               active_status: this.status,
+               active_pic: this.pic,
+               active_q: this.q,
+               active_page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       hasActiveFilters() {
+         return this.year !== '2026' || this.category !== 'Semua' || this.status !== 'Semua' || this.pic !== 'Semua' || this.q !== '';
+       },
+       resetFilters() {
+         this.year = '2026';
+         this.category = 'Semua';
+         this.status = 'Semua';
+         this.pic = 'Semua';
+         this.q = '';
+         this.refreshTodos(true);
+       },
+       defaultSheetForTab() {
+         return this.sheetChoices[this.category] || 'To Do';
+       },
+       openCreate() {
+         this.drawerMode = 'create';
+         this.form = {
+           item_id: '',
+           category_sheet: this.defaultSheetForTab(),
+           tanggal: this.todayIso,
+           nama_aktifitas: '',
+           status: 'In Progress',
+           tanggal_done: '',
+           pic: this.defaultPic,
+           keterangan: ''
+         };
+         this.drawerOpen = true;
+       },
+       openEdit(row) {
+         this.drawerMode = 'edit';
+         this.form = {
+           item_id: row.id || '',
+           category_sheet: row.category_sheet || 'To Do',
+           tanggal: (row.tanggal && /^\d{4}-\d{2}-\d{2}/.test(row.tanggal)) ? row.tanggal.slice(0, 10) : this.todayIso,
+           nama_aktifitas: row.nama_aktifitas && row.nama_aktifitas !== '-' ? row.nama_aktifitas : '',
+           status: row.status || 'In Progress',
+           tanggal_done: (row.tanggal_done && /^\d{4}-\d{2}-\d{2}/.test(row.tanggal_done)) ? row.tanggal_done.slice(0, 10) : '',
+           pic: row.pic && row.pic !== '-' ? row.pic : this.defaultPic,
+           keterangan: row.keterangan && row.keterangan !== '-' ? row.keterangan : ''
+         };
+         this.drawerOpen = true;
+       },
+       onFormStatusChange() {
+         if (this.form.status === 'Done') {
+           if (!this.form.tanggal_done) this.form.tanggal_done = this.todayIso;
+         } else {
+           this.form.tanggal_done = '';
+         }
+       },
+       promptDelete(row) {
+         this.deleteTarget = row;
+         this.deleteOpen = true;
+       },
+       exportHref() {
+         return '/workspace/daily-work/todo/export.xlsx'
+           + '?year=' + encodeURIComponent(this.year)
+           + '&category=' + encodeURIComponent(this.category)
+           + '&status=' + encodeURIComponent(this.status)
+           + '&pic=' + encodeURIComponent(this.pic)
+           + '&q=' + encodeURIComponent(this.q);
+       }
+     }"
+     @workspace-toast.window="toastMsg = ($event.detail && $event.detail.message) ? $event.detail.message : 'Perubahan To-Do tersimpan'; toastOpen = true; clearTimeout(toastTimer); toastTimer = setTimeout(() => toastOpen = false, 3000)"
+     @keydown.window.escape="drawerOpen = false; deleteOpen = false"
+     class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-section flex flex-col gap-gutter-lg">
+
+  <!-- 1. Clean Page Header + Compact Right Toolbar (Konsisten dengan Annual Recap & Activity) -->
+<header class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+    <div>
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-1 tabular-nums">
+        Daily Work · {{ todo.today_label }}
+      </span>
+      <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface">
+        To-Do List Multi-Aplikasi
+      </h1>
+    </div>
+
+    <div role="group" aria-label="Aksi halaman" class="{{ workspace_toolbar_with_year }}">
+      <div class="relative inline-flex items-center">
+        <span class="material-symbols-outlined text-label-lg text-primary-hover absolute left-2.5 pointer-events-none" aria-hidden="true">calendar_month</span>
+        <select x-model="year"
+                @change="refreshTodos(true)"
+                aria-label="Filter Tahun To-Do"
+                class="{{ workspace_toolbar_select }}">
+          {% for y_opt in year_options %}
+          <option value="{{ y_opt }}" {% if y_opt == todo.selected_year %}selected{% endif %}>
+            {{ 'Semua Tahun' if y_opt == 'Semua' else 'Tahun ' ~ y_opt }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <a :href="exportHref()"
+         href="/workspace/daily-work/todo/export.xlsx?year={{ todo.selected_year | urlencode }}&category={{ todo.selected_category | urlencode }}"
+         hx-boost="false"
+         title="Download Excel"
+         class="{{ workspace_toolbar_export }} border-l border-border">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
+        <span>Excel</span>
+      </a>
+
+      {% if can_edit %}
+      <button type="button"
+              @click="openCreate()"
+              class="{{ workspace_toolbar_primary }} col-span-2">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+        <span>Tambah To-Do</span>
+      </button>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- 2. Category Tabs + Status/PIC/Search -->
+  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
+    <nav class="flex flex-wrap items-center gap-1" role="tablist" aria-label="Kategori Sheet To-Do">
+      {% for tab_name in category_tabs %}
+      <button type="button"
+              role="tab"
+              data-tab="{{ tab_name }}"
+              :aria-selected="category === $el.dataset.tab"
+              @click="selectCategory($el.dataset.tab)"
+              :class="category === $el.dataset.tab ? 'bg-ink text-on-ink' : 'text-charcoal hover:bg-surface hover:text-on-surface'"
+              class="px-3.5 py-1.5 rounded-full font-label text-label-md transition-colors">
+        {{ 'Semua' if tab_name == 'Semua' else tab_name }}
+      </button>
+      {% endfor %}
+    </nav>
+
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <select x-model="status"
+              @change="refreshTodos(true)"
+              aria-label="Filter Status To-Do"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer">
+        {% for st_opt in status_filter_options %}
+        <option value="{{ st_opt }}">{{ 'Semua Status' if st_opt == 'Semua' else st_opt }}</option>
+        {% endfor %}
+      </select>
+
+      <select x-model="pic"
+              @change="refreshTodos(true)"
+              aria-label="Filter PIC To-Do"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[165px]">
+        <template x-for="opt in picOptions" :key="opt">
+          <option :value="opt" x-text="opt === 'Semua' ? 'Semua PIC' : opt"></option>
+        </template>
+      </select>
+
+      <div class="relative w-full sm:w-60">
+        <span class="material-symbols-outlined text-label-lg text-slate absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+        <input type="search"
+               x-model="q"
+               @input.debounce.300ms="refreshTodos(true)"
+               @keydown.enter.prevent="refreshTodos(true)"
+               placeholder="Cari aktifitas, PIC, ket..."
+               class="w-full pl-9 pr-4 py-1.5 rounded-full border border-border bg-surface focus:border-primary focus:ring-primary/20 font-body text-label-md text-on-surface placeholder:text-slate">
+      </div>
+
+      <button type="button"
+              x-show="hasActiveFilters()"
+              x-cloak
+              @click="resetFilters()"
+              class="font-label text-label-md text-primary-hover hover:text-ink shrink-0 transition-colors">
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. HTMX Swappable Content + Loading Overlay -->
+  <div class="relative">
+    <div x-show="isLoading"
+         x-cloak
+         x-transition.opacity.duration.150ms
+         class="absolute inset-0 z-20 rounded-xl bg-canvas/70 backdrop-blur-[1px] flex items-start justify-center pt-14"
+         role="status"
+         aria-live="polite">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border shadow-md font-label text-label-md text-on-surface">
+        <span class="material-symbols-outlined text-label-lg text-primary animate-spin" aria-hidden="true">progress_activity</span>
+        <span>Menarik data Google Sheets...</span>
+      </div>
+    </div>
+    {% include "partials/workspace_todo_content.html" %}
+  </div>
+
+  {% if can_edit %}
+  <!-- Slide-Over Drawer: Tambah / Edit To-Do -->
+  <div x-show="drawerOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="todo-drawer-title">
+    <div @click="drawerOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+
+    <div x-show="drawerOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-lg max-h-[90vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover"
+                x-text="drawerMode === 'edit' ? ('Edit · ' + form.category_sheet) : 'To-Do List'"></span>
+          <h2 id="todo-drawer-title" class="font-title text-title-lg text-on-surface"
+              x-text="drawerMode === 'edit' ? 'Perbarui Item To-Do' : 'Tambah To-Do Baru'"></h2>
+        </div>
+        <button type="button"
+                @click="drawerOpen = false"
+                aria-label="Tutup form"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal transition-colors">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <form hx-post="/workspace/daily-work/todo"
+            hx-target="#todo-live-region"
+            hx-swap="outerHTML"
+            hx-indicator="#todo-save-spin"
+            hx-disabled-elt="find button[type='submit']"
+            @htmx:after-request="if($event.detail.successful){ drawerOpen = false; syncMeta(); }"
+            class="flex flex-col gap-gutter-md">
+        <input type="hidden" name="item_id" :value="form.item_id">
+        <input type="hidden" name="active_year" :value="year">
+        <input type="hidden" name="active_category" :value="category">
+        <input type="hidden" name="active_status" :value="status">
+        <input type="hidden" name="active_pic" :value="pic">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="todo-category" class="block font-label text-label-md text-on-surface mb-1">Kategori Sheet</label>
+            <select id="todo-category" name="category" x-model="form.category_sheet" required
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+              {% for ui_label, sheet_name in sheet_choices %}
+              <option value="{{ sheet_name }}">{{ ui_label }} ({{ sheet_name }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="todo-tanggal" class="block font-label text-label-md text-on-surface mb-1">Tanggal</label>
+            <input id="todo-tanggal" type="date" name="tanggal" x-model="form.tanggal" required
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          </div>
+        </div>
+
+        <div>
+          <label for="todo-nama" class="block font-label text-label-md text-on-surface mb-1">Nama Aktifitas</label>
+          <textarea id="todo-nama" name="nama_aktifitas" rows="3" x-model="form.nama_aktifitas" required
+                    placeholder="Contoh: Finalisasi konfigurasi batch payment..."
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="todo-status" class="block font-label text-label-md text-on-surface mb-1">Status</label>
+            <select id="todo-status" name="status" x-model="form.status" @change="onFormStatusChange()"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+              {% for st_opt in status_options %}
+              <option value="{{ st_opt }}">{{ st_opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="todo-tgl-done" class="block font-label text-label-md text-on-surface mb-1">Tanggal Done</label>
+            <input id="todo-tgl-done" type="date" name="tanggal_done" x-model="form.tanggal_done"
+                   :disabled="form.status !== 'Done'"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20 disabled:opacity-50">
+          </div>
+        </div>
+
+        <div>
+          <label for="todo-pic" class="block font-label text-label-md text-on-surface mb-1">PIC</label>
+          <input id="todo-pic" type="text" name="pic" list="todo-pic-list" x-model="form.pic" placeholder="Nama PIC"
+                 class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          <datalist id="todo-pic-list">
+            {% for pic_opt in pic_options %}
+            <option value="{{ pic_opt }}"></option>
+            {% endfor %}
+          </datalist>
+        </div>
+
+        <div>
+          <label for="todo-ket" class="block font-label text-label-md text-on-surface mb-1">Keterangan</label>
+          <textarea id="todo-ket" name="keterangan" rows="2" x-model="form.keterangan"
+                    placeholder="Tindak lanjut, blocker, atau catatan tambahan"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20"></textarea>
+        </div>
+
+        <p class="font-body text-xs text-slate" x-show="form.status === 'Done'">
+          Tanggal Done terisi otomatis saat status diset <strong>Done</strong>.
+        </p>
+
+        <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+          <button type="button"
+                  @click="drawerOpen = false"
+                  class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal transition-colors">
+            Batal
+          </button>
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md transition-colors shadow-sm disabled:opacity-60">
+            <span x-text="drawerMode === 'edit' ? 'Simpan Perubahan' : 'Simpan To-Do'">Simpan To-Do</span>
+            <span id="todo-save-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Konfirmasi Hapus Modal -->
+  <div x-show="deleteOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md"
+       role="dialog"
+       aria-modal="true">
+    <div @click="deleteOpen = false" class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full max-w-md bg-surface rounded-xl border border-border shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+      <div>
+        <span class="font-label text-label-sm uppercase text-danger">Konfirmasi Hapus</span>
+        <h3 class="font-title text-title-md text-on-surface mt-1">Hapus item To-Do ini?</h3>
+        <p class="font-body text-label-md text-slate mt-1"
+           x-text="deleteTarget ? ((deleteTarget.category || '') + ' · ' + (deleteTarget.nama_aktifitas || '')) : ''"></p>
+      </div>
+      <form hx-post="/workspace/daily-work/todo/delete"
+            hx-target="#todo-live-region"
+            hx-swap="outerHTML"
+            @htmx:after-request="if($event.detail.successful){ deleteOpen = false; syncMeta(); }"
+            class="flex items-center justify-end gap-gutter-sm">
+        <input type="hidden" name="item_id" :value="deleteTarget ? (deleteTarget.id || '') : ''">
+        <input type="hidden" name="active_year" :value="year">
+        <input type="hidden" name="active_category" :value="category">
+        <input type="hidden" name="active_status" :value="status">
+        <input type="hidden" name="active_pic" :value="pic">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+        <button type="button" @click="deleteOpen = false"
+                class="px-4 py-1.5 rounded-full border border-border bg-canvas font-label text-label-md text-charcoal">Batal</button>
+        <button type="submit"
+                class="px-4 py-1.5 rounded-full bg-danger hover:bg-danger/90 text-on-ink font-label text-label-md">Hapus Baris</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Dark Pill Toast Notification -->
+  <div x-show="toastOpen"
+       x-cloak
+       x-transition.opacity.duration.200ms
+       class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-2.5 rounded-full bg-ink text-on-ink shadow-xl flex items-center gap-gutter-sm font-label text-label-md"
+       role="status"
+       aria-live="polite">
+    <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">check_circle</span>
+    <span x-text="toastMsg"></span>
+  </div>
+</div>
+{% endblock %}

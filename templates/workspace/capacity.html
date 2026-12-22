@@ -1,0 +1,622 @@
+{% extends "base.html" %}
+
+{% block title %}Capacity Planning — Workspace DCP Portal{% endblock %}
+
+{% block content %}
+<script id="cap-init" type="application/json">{{ {
+  "active_app": cap.active_app,
+  "app_tabs": cap.app_tabs,
+  "counts_by_app": cap.counts_by_app,
+  "q": cap.q,
+  "page": cap.page,
+  "today_iso": cap.today_iso
+} | tojson }}</script>
+
+<div id="workspace-capacity-planning"
+     x-data="{
+       app: '',
+       appTabs: [],
+       countsByApp: {},
+       q: '',
+       page: 1,
+       todayIso: '',
+       isLoading: false,
+       detailOpen: false,
+       detailRow: null,
+       drawerOpen: false,
+       drawerMode: 'create',
+       form: {
+         row_number: 0,
+         block_end_row: 0,
+         item_id: '',
+         tanggal: '',
+         aplikasi: '',
+         no: '',
+         user_id: '',
+         item: '',
+         volume: '',
+         servers: [
+           {
+             ip_address: '',
+             storage_size: '',
+             storage_usage: '',
+             cpu_size: '',
+             cpu_usage: '',
+             memory_size: '',
+             memory_usage: ''
+           }
+         ]
+       },
+       deleteOpen: false,
+       deleteTarget: null,
+       toastOpen: false,
+       toastMsg: '',
+       toastTimer: null,
+       init() {
+         try {
+           const cfg = JSON.parse(document.getElementById('cap-init').textContent);
+           this.app = cfg.active_app || '';
+           this.appTabs = cfg.app_tabs || [];
+           this.countsByApp = cfg.counts_by_app || {};
+           this.q = cfg.q || '';
+           this.page = Number(cfg.page || 1);
+           this.todayIso = cfg.today_iso || '';
+         } catch (e) {}
+       },
+       syncMeta() {
+         try {
+           const el = document.getElementById('cap-meta-payload');
+           if (!el) return;
+           const meta = JSON.parse(el.textContent);
+           if (meta.active_app) this.app = meta.active_app;
+           if (Array.isArray(meta.app_tabs)) this.appTabs = meta.app_tabs;
+           if (meta.counts_by_app) this.countsByApp = meta.counts_by_app;
+           if (meta.page) this.page = Number(meta.page);
+         } catch (e) {}
+       },
+       emptyServer() {
+         return {
+           ip_address: '',
+           storage_size: '',
+           storage_usage: '',
+           cpu_size: '',
+           cpu_usage: '',
+           memory_size: '',
+           memory_usage: ''
+         };
+       },
+       addServerRow() {
+         this.form.servers.push(this.emptyServer());
+       },
+       removeServerRow(idx) {
+         if (this.form.servers.length <= 1) return;
+         this.form.servers.splice(idx, 1);
+       },
+       hasActiveSearch() {
+         return Boolean(this.q && this.q.trim() !== '');
+       },
+       switchApp(targetApp) {
+         this.app = targetApp;
+         this.page = 1;
+         this.refreshCapacity(true);
+       },
+       refreshCapacity(resetPage = true) {
+         if (resetPage) this.page = 1;
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('GET', '/workspace/partials/capacity', {
+             target: '#capacity-live-region',
+             swap: 'outerHTML',
+             values: {
+               app: this.app,
+               q: this.q,
+               page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       resetSearch() {
+         this.q = '';
+         this.refreshCapacity(true);
+       },
+       goToPage(p) {
+         this.page = Number(p || 1);
+         this.refreshCapacity(false);
+       },
+       exportHref() {
+         const params = new URLSearchParams({
+           app: this.app,
+           q: this.q
+         });
+         return '/workspace/system-health/capacity/export.xlsx?' + params.toString();
+       },
+       barWidth(pct) {
+         if (pct === null || pct === undefined || isNaN(Number(pct))) return '0%';
+         const n = Number(pct);
+         if (n <= 0) return '0%';
+         return Math.max(4, Math.min(100, Math.round(n * 10) / 10)) + '%';
+       },
+       toneText(tone) {
+         if (tone === 'danger') return 'text-danger';
+         if (tone === 'warning') return 'text-warning';
+         if (tone === 'success') return 'text-success';
+         return 'text-charcoal';
+       },
+       toneBar(tone) {
+         if (tone === 'danger') return 'bg-danger';
+         if (tone === 'warning') return 'bg-warning';
+         if (tone === 'success') return 'bg-success';
+         return 'bg-slate/40';
+       },
+       openDetail(row) {
+         if (!row) return;
+         this.detailRow = row;
+         this.detailOpen = true;
+       },
+       openCreate() {
+         this.drawerMode = 'create';
+         this.form = {
+           row_number: 0,
+           block_end_row: 0,
+           item_id: '',
+           tanggal: this.todayIso,
+           aplikasi: this.app || (this.appTabs[0] || 'BNIdirect Cash'),
+           no: '',
+           user_id: '',
+           item: '',
+           volume: '',
+           servers: [this.emptyServer()]
+         };
+         this.drawerOpen = true;
+       },
+       openEdit(row) {
+         if (!row) return;
+         this.detailOpen = false;
+         this.drawerMode = 'edit';
+         const srcServers = Array.isArray(row.servers) && row.servers.length > 0 ? row.servers : [row];
+         this.form = {
+           row_number: Number(row.rowNumber || 0),
+           block_end_row: Number(row.blockEndRow || row.rowNumber || 0),
+           item_id: row.id || '',
+           tanggal: row.tanggal || this.todayIso,
+           aplikasi: row.aplikasi || this.app || 'BNIdirect Cash',
+           no: row.no !== undefined && row.no !== null ? String(row.no) : '',
+           user_id: row.user_id || '',
+           item: row.item || '',
+           volume: row.volume || '',
+           servers: srcServers.map((s) => ({
+             ip_address: s.ip_address || '',
+             storage_size: s.storage_size || '',
+             storage_usage: s.storage_usage || '',
+             cpu_size: s.cpu_size || '',
+             cpu_usage: s.cpu_usage || '',
+             memory_size: s.memory_size || '',
+             memory_usage: s.memory_usage || ''
+           }))
+         };
+         this.drawerOpen = true;
+       },
+       promptDelete(row) {
+         if (!row) return;
+         this.deleteTarget = row;
+         this.deleteOpen = true;
+       },
+       showToast(msg) {
+         this.toastMsg = msg || 'Perubahan Capacity Planning tersimpan';
+         this.toastOpen = true;
+         if (this.toastTimer) clearTimeout(this.toastTimer);
+         this.toastTimer = setTimeout(() => { this.toastOpen = false; }, 3200);
+       }
+     }"
+     @htmx:before-request.window="if ($event.detail.elt && $event.detail.elt.closest('#workspace-capacity-planning')) { isLoading = true; }"
+     @htmx:after-request.window="isLoading = false"
+     @htmx:response-error.window="isLoading = false; showToast('Gagal memproses permintaan ke server')"
+     @workspace-toast.window="showToast($event.detail && $event.detail.message ? $event.detail.message : 'Berhasil diperbarui')"
+     @keydown.window.escape="detailOpen = false; drawerOpen = false; deleteOpen = false"
+     class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-section flex flex-col gap-gutter-lg">
+
+  <!-- 1. Page Header -->
+<header class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+    <div>
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-1 tabular-nums">
+        System Health · {{ cap.today_label }}
+      </span>
+      <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface">
+        Capacity Planning
+      </h1>
+    </div>
+
+    <div role="group" aria-label="Aksi halaman" class="{{ workspace_toolbar }}">
+      <a :href="exportHref()"
+         href="/workspace/system-health/capacity/export.xlsx"
+         hx-boost="false"
+         title="Download Excel"
+         class="{{ workspace_toolbar_export }}">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
+        <span>Excel</span>
+      </a>
+
+      {% if can_edit %}
+      <button type="button"
+              @click="openCreate()"
+              class="{{ workspace_toolbar_primary }}">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+        <span>Catat Server / Log</span>
+      </button>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- 2. Application Selector Pill Tabs & Search Bar -->
+  <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+    <nav aria-label="Pilih Aplikasi Capacity Planning" role="tablist" class="flex flex-wrap items-center gap-1.5">
+      <template x-for="appTab in appTabs" :key="appTab">
+        <button type="button"
+                role="tab"
+                :aria-selected="app === appTab"
+                @click="switchApp(appTab)"
+                :class="app === appTab ? 'bg-ink text-on-ink font-semibold' : 'bg-surface border border-border text-charcoal hover:text-on-surface hover:bg-surface-subtle'"
+                class="px-3.5 py-1.5 rounded-full font-label text-label-md transition-colors"
+                x-text="appTab"></button>
+      </template>
+    </nav>
+
+    <div class="flex items-center gap-gutter-sm w-full sm:w-auto">
+      <div class="relative w-full sm:w-80">
+        <span class="material-symbols-outlined text-label-lg text-slate absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+        <input type="search"
+               x-model="q"
+               @input.debounce.300ms="refreshCapacity(true)"
+               @keydown.enter.prevent="refreshCapacity(true)"
+               placeholder="Cari IP, user, atau tanggal..."
+               aria-label="Cari IP, user, atau tanggal"
+               class="w-full pl-9 pr-4 py-1.5 rounded-full border border-border bg-surface focus:border-primary focus:ring-primary/20 font-body text-label-md text-on-surface placeholder:text-slate">
+      </div>
+
+      <button type="button"
+              x-show="hasActiveSearch()"
+              x-cloak
+              @click="resetSearch()"
+              class="font-label text-label-md text-primary-hover hover:text-ink shrink-0 transition-colors">
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. HTMX Swappable Snapshot & Grouped Log Table + Loading Overlay -->
+  <div class="relative">
+    <div x-show="isLoading"
+         x-cloak
+         x-transition.opacity.duration.150ms
+         class="absolute inset-0 z-20 rounded-xl bg-canvas/70 backdrop-blur-[1px] flex items-start justify-center pt-14"
+         role="status"
+         aria-live="polite">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border shadow-md font-label text-label-md text-on-surface">
+        <span class="material-symbols-outlined text-label-lg text-primary animate-spin" aria-hidden="true">progress_activity</span>
+        <span>Menarik data Google Sheets...</span>
+      </div>
+    </div>
+    {% include "partials/workspace_capacity_content.html" %}
+  </div>
+
+  <!-- Detail Inspector Slide-Over Drawer (Supports Multi-Server Merged Block) -->
+  <div x-show="detailOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="cap-detail-title">
+    <div @click="detailOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div x-show="detailOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-2xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover tabular-nums"
+                x-text="detailRow ? ((detailRow.aplikasi || '-') + ' · ' + (detailRow.tanggal_display || '-')) : ''"></span>
+          <h2 id="cap-detail-title" class="font-title text-title-md text-on-surface mt-0.5 tabular-nums"
+              x-text="detailRow ? ('Log #' + (detailRow.no || '-') + ' · ' + ((detailRow.servers && detailRow.servers.length) || 1) + ' Server Node') : ''"></h2>
+        </div>
+        <button type="button" @click="detailOpen = false" aria-label="Tutup detail"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <template x-if="detailRow">
+        <div class="flex flex-col gap-gutter-md">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-gutter-sm rounded-xl bg-canvas border border-border p-3 text-xs">
+            <div><span class="font-label text-slate uppercase block">Aplikasi</span><span class="font-semibold text-on-surface" x-text="detailRow.aplikasi || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">Tanggal (mm-dd-yyyy)</span><span class="tabular-nums font-medium text-on-surface" x-text="detailRow.tanggal_display || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">No</span><span class="tabular-nums font-medium text-on-surface" x-text="detailRow.no || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">User ID</span><span class="tabular-nums font-semibold text-on-surface whitespace-pre-line" x-text="detailRow.user_id || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">Item (Frek)</span><span class="tabular-nums font-semibold text-on-surface whitespace-pre-line" x-text="detailRow.item || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">Volume (Nominal)</span><span class="tabular-nums font-semibold text-on-surface whitespace-pre-line" x-text="detailRow.volume || '-'"></span></div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-sm">
+            <span class="font-label text-label-sm uppercase text-charcoal">Daftar Node Server (<span x-text="(detailRow.servers && detailRow.servers.length) || 0"></span>)</span>
+            <template x-for="(sv, sIdx) in (detailRow.servers || [])" :key="'det-sv-' + sIdx">
+              <div class="rounded-xl bg-canvas border border-border p-3.5 space-y-2.5 text-xs">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-title font-semibold text-on-surface tabular-nums" x-text="sv.ip_address || ('Server #' + (sIdx + 1))"></span>
+                  <span class="font-label text-[11px] text-slate tabular-nums" x-text="'Baris Sheet ' + (sv.rowNumber || '-')"></span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div class="rounded-lg bg-surface border border-border p-2.5 space-y-1">
+                    <span class="font-label text-slate uppercase block">Storage</span>
+                    <div class="flex items-baseline justify-between gap-1">
+                      <span class="font-semibold tabular-nums" :class="toneText(sv.storage_tone)" x-text="sv.storage_usage || '-'"></span>
+                      <span class="text-slate tabular-nums" x-text="sv.storage_size || '-'"></span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-canvas overflow-hidden">
+                      <div class="h-full rounded-full" :class="toneBar(sv.storage_tone)" :style="'width: ' + barWidth(sv.storage_pct)"></div>
+                    </div>
+                  </div>
+
+                  <div class="rounded-lg bg-surface border border-border p-2.5 space-y-1">
+                    <span class="font-label text-slate uppercase block">CPU</span>
+                    <div class="flex items-baseline justify-between gap-1">
+                      <span class="font-semibold tabular-nums" :class="toneText(sv.cpu_tone)" x-text="sv.cpu_usage || '-'"></span>
+                      <span class="text-slate tabular-nums" x-text="sv.cpu_size || '-'"></span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-canvas overflow-hidden">
+                      <div class="h-full rounded-full" :class="toneBar(sv.cpu_tone)" :style="'width: ' + barWidth(sv.cpu_pct)"></div>
+                    </div>
+                  </div>
+
+                  <div class="rounded-lg bg-surface border border-border p-2.5 space-y-1">
+                    <span class="font-label text-slate uppercase block">Memory</span>
+                    <div class="flex items-baseline justify-between gap-1">
+                      <span class="font-semibold tabular-nums" :class="toneText(sv.memory_tone)" x-text="sv.memory_usage || '-'"></span>
+                      <span class="text-slate tabular-nums" x-text="sv.memory_size || '-'"></span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-canvas overflow-hidden">
+                      <div class="h-full rounded-full" :class="toneBar(sv.memory_tone)" :style="'width: ' + barWidth(sv.memory_pct)"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+
+      {% if can_edit %}
+      <div class="flex items-center justify-end gap-gutter-sm pt-2 border-t border-border">
+        <button type="button" @click="openEdit(detailRow)"
+                class="inline-flex items-center gap-1.5 rounded-full bg-primary hover:bg-primary-hover text-on-ink px-4 py-1.5 font-label text-label-md">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+          <span>Edit Blok Ini</span>
+        </button>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if can_edit %}
+  <!-- Datalist App Suggestions -->
+  <datalist id="cap-app-list">
+    <template x-for="itemApp in appTabs" :key="'dl-' + itemApp">
+      <option :value="itemApp"></option>
+    </template>
+  </datalist>
+
+  <!-- Slide-Over Drawer: Tambah / Edit Blok Capacity Planning (Multi-Server) -->
+  <div x-show="drawerOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="cap-drawer-title">
+    <div @click="drawerOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+
+    <div x-show="drawerOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-2xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover">Sheet Capacity Planning (Blok Merge)</span>
+          <h2 id="cap-drawer-title" class="font-title text-title-lg text-on-surface"
+              x-text="drawerMode === 'edit' ? 'Edit Data Capacity Planning' : 'Catat Data Capacity Planning'"></h2>
+        </div>
+        <button type="button" @click="drawerOpen = false" aria-label="Tutup form"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <form hx-post="/workspace/system-health/capacity"
+            hx-target="#capacity-live-region"
+            hx-swap="outerHTML"
+            hx-indicator="#cap-save-spin"
+            @htmx:after-request="if($event.detail.successful){ drawerOpen = false; }"
+            class="flex flex-col gap-gutter-md">
+        <input type="hidden" name="row_number" :value="form.row_number">
+        <input type="hidden" name="block_end_row" :value="form.block_end_row">
+        <input type="hidden" name="item_id" :value="form.item_id">
+        <input type="hidden" name="servers_json" :value="JSON.stringify(form.servers)">
+        <input type="hidden" name="active_app" :value="app">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+
+        <!-- Ringkasan Blok (Kolom A-F Ter-merge) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+          <div class="sm:col-span-2">
+            <label for="cap-app" class="block font-label text-label-md text-on-surface mb-1">Aplikasi</label>
+            <input id="cap-app" type="text" list="cap-app-list" name="aplikasi" x-model="form.aplikasi" required
+                   placeholder="BNIdirect Cash"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="cap-no" class="block font-label text-label-md text-on-surface mb-1">No (Opsional)</label>
+            <input id="cap-no" type="text" name="no" x-model="form.no" placeholder="Otomatis"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface tabular-nums">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+          <div>
+            <label for="cap-tanggal" class="block font-label text-label-md text-on-surface mb-1">Tanggal</label>
+            <input id="cap-tanggal"
+                   :type="(!form.tanggal || /^\d{4}-\d{2}-\d{2}/.test(form.tanggal)) ? 'date' : 'text'"
+                   name="tanggal" x-model="form.tanggal"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="cap-users" class="block font-label text-label-md text-on-surface mb-1">User ID (Jumlah User)</label>
+            <input id="cap-users" type="text" name="user_id" x-model="form.user_id" placeholder="42,810"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface tabular-nums">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+          <div>
+            <label for="cap-item" class="block font-label text-label-md text-on-surface mb-1">Item (Frek Transaksi)</label>
+            <input id="cap-item" type="text" name="item" x-model="form.item" placeholder="184,920"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface tabular-nums">
+          </div>
+          <div>
+            <label for="cap-volume" class="block font-label text-label-md text-on-surface mb-1">Volume (Total Nominal)</label>
+            <input id="cap-volume" type="text" name="volume" x-model="form.volume" placeholder="Rp 14,250,400,000,000"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface tabular-nums">
+          </div>
+        </div>
+
+        <!-- Multi-Server Sub-Rows (Kolom G-M per IP Address) -->
+        <div class="pt-2 border-t border-border space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-label text-label-md text-on-surface">
+              Daftar Server Node (<span x-text="form.servers.length"></span> baris)
+            </span>
+            <button type="button"
+                    @click="addServerRow()"
+                    class="inline-flex items-center gap-1 rounded-full bg-surface border border-border hover:border-primary-hover px-3 py-1 font-label text-label-sm text-on-surface transition-colors">
+              <span class="material-symbols-outlined text-label-md text-primary-hover" aria-hidden="true">add</span>
+              <span>Tambah Baris Server</span>
+            </button>
+          </div>
+
+          <template x-for="(sv, idx) in form.servers" :key="'form-sv-' + idx">
+            <div class="rounded-xl bg-canvas border border-border p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-label text-label-sm uppercase text-primary-hover tabular-nums" x-text="'Server #' + (idx + 1)"></span>
+                <button type="button"
+                        x-show="form.servers.length > 1"
+                        @click="removeServerRow(idx)"
+                        aria-label="Hapus baris server"
+                        class="text-xs font-label text-danger hover:underline inline-flex items-center gap-0.5">
+                  <span class="material-symbols-outlined text-label-md" aria-hidden="true">close</span>
+                  <span>Hapus Baris</span>
+                </button>
+              </div>
+
+              <div>
+                <label class="block font-label text-xs text-charcoal mb-1">IP Address</label>
+                <input type="text" x-model="sv.ip_address" placeholder="Alamat IP server"
+                       class="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 font-body text-xs text-on-surface tabular-nums">
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+                <div>
+                  <label class="block font-label text-[11px] text-slate mb-1">Storage Size</label>
+                  <input type="text" x-model="sv.storage_size" placeholder="700G"
+                         class="w-full rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-on-surface tabular-nums">
+                </div>
+                <div>
+                  <label class="block font-label text-[11px] text-slate mb-1">Storage Usage</label>
+                  <input type="text" x-model="sv.storage_usage" placeholder="81%"
+                         class="w-full rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-on-surface tabular-nums">
+                </div>
+                <div>
+                  <label class="block font-label text-[11px] text-slate mb-1">CPU Size</label>
+                  <input type="text" x-model="sv.cpu_size" placeholder="12"
+                         class="w-full rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-on-surface tabular-nums">
+                </div>
+                <div>
+                  <label class="block font-label text-[11px] text-slate mb-1">CPU Usage</label>
+                  <input type="text" x-model="sv.cpu_usage" placeholder="6.78%"
+                         class="w-full rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-on-surface tabular-nums">
+                </div>
+                <div>
+                  <label class="block font-label text-[11px] text-slate mb-1">Memory Size</label>
+                  <input type="text" x-model="sv.memory_size" placeholder="503Gi"
+                         class="w-full rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-on-surface tabular-nums">
+                </div>
+                <div>
+                  <label class="block font-label text-[11px] text-slate mb-1">Memory Usage</label>
+                  <input type="text" x-model="sv.memory_usage" placeholder="48Gi"
+                         class="w-full rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-on-surface tabular-nums">
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+          <button type="button" @click="drawerOpen = false"
+                  class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal">Batal</button>
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md shadow-sm disabled:opacity-60">
+            <span x-text="drawerMode === 'edit' ? 'Simpan Perubahan' : 'Simpan ke Sheet'">Simpan ke Sheet</span>
+            <span id="cap-save-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Hapus Blok Capacity Planning -->
+  <div x-show="deleteOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md" role="dialog" aria-modal="true">
+    <div @click="deleteOpen = false" class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full max-w-md bg-surface rounded-xl border border-border shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+      <div>
+        <span class="font-label text-label-sm uppercase text-danger">Konfirmasi Hapus</span>
+        <h3 class="font-title text-title-md text-on-surface mt-1">Hapus blok log Capacity Planning ini?</h3>
+        <p class="font-body text-label-md text-slate mt-1"
+           x-text="deleteTarget ? ((deleteTarget.aplikasi || '-') + ' · ' + (deleteTarget.tanggal_display || '-') + ' (' + ((deleteTarget.servers && deleteTarget.servers.length) || 1) + ' server)') : ''"></p>
+      </div>
+      <form hx-post="/workspace/system-health/capacity/delete"
+            hx-target="#capacity-live-region"
+            hx-swap="outerHTML"
+            @htmx:after-request="if($event.detail.successful){ deleteOpen = false; }"
+            class="flex items-center justify-end gap-gutter-sm">
+        <input type="hidden" name="row_number" :value="deleteTarget ? (deleteTarget.rowNumber || 0) : 0">
+        <input type="hidden" name="block_end_row" :value="deleteTarget ? (deleteTarget.blockEndRow || deleteTarget.rowNumber || 0) : 0">
+        <input type="hidden" name="item_id" :value="deleteTarget ? (deleteTarget.id || '') : ''">
+        <input type="hidden" name="active_app" :value="app">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+        <button type="button" @click="deleteOpen = false" class="px-4 py-1.5 rounded-full border border-border bg-canvas font-label text-label-md text-charcoal">Batal</button>
+        <button type="submit" class="px-4 py-1.5 rounded-full bg-danger hover:bg-danger/90 text-on-ink font-label text-label-md">Hapus Blok</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Dark Pill Toast Notification -->
+  <div x-show="toastOpen"
+       x-cloak
+       x-transition.opacity.duration.200ms
+       class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-2.5 rounded-full bg-ink text-on-ink shadow-xl flex items-center gap-gutter-sm font-label text-label-md"
+       role="status"
+       aria-live="polite">
+    <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">check_circle</span>
+    <span x-text="toastMsg"></span>
+  </div>
+</div>
+{% endblock %}

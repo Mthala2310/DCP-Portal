@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}Audit Log — Workspace DCP Portal{% endblock %}
+
+{% block content %}
+<script id="audit-log-init" type="application/json">{{ {
+  "action": al.filters.action,
+  "target_sheet": al.filters.target_sheet,
+  "q": al.filters.q,
+  "page": al.page,
+  "action_filters": al.action_filters,
+  "sheet_filters": al.sheet_filters
+} | tojson }}</script>
+
+<div id="workspace-audit-log"
+     x-data="{
+       action: 'Semua',
+       targetSheet: 'Semua',
+       q: '',
+       page: 1,
+       actionFilters: ['Semua'],
+       sheetFilters: ['Semua'],
+       isLoading: false,
+       init() {
+         try {
+           const cfg = JSON.parse(document.getElementById('audit-log-init').textContent);
+           this.action = cfg.action || 'Semua';
+           this.targetSheet = cfg.target_sheet || 'Semua';
+           this.q = cfg.q || '';
+           this.page = Number(cfg.page || 1);
+           if (Array.isArray(cfg.action_filters)) this.actionFilters = cfg.action_filters;
+           if (Array.isArray(cfg.sheet_filters)) this.sheetFilters = cfg.sheet_filters;
+         } catch (e) {}
+       },
+       syncMeta() {
+         try {
+           const el = document.getElementById('audit-log-meta-payload');
+           if (!el) return;
+           const meta = JSON.parse(el.textContent);
+           if (meta.filters) {
+             this.action = meta.filters.action || 'Semua';
+             this.targetSheet = meta.filters.target_sheet || 'Semua';
+           }
+           if (Array.isArray(meta.action_filters)) this.actionFilters = meta.action_filters;
+           if (Array.isArray(meta.sheet_filters)) this.sheetFilters = meta.sheet_filters;
+           if (meta.page) this.page = Number(meta.page);
+         } catch (e) {}
+       },
+       hasActiveFilters() {
+         return this.action !== 'Semua' || this.targetSheet !== 'Semua' || (this.q && this.q.trim() !== '');
+       },
+       refreshAuditLog(resetPage = true) {
+         if (resetPage) this.page = 1;
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('GET', '/workspace/partials/audit-log', {
+             target: '#audit-log-live-region',
+             swap: 'outerHTML',
+             values: {
+               action: this.action,
+               target_sheet: this.targetSheet,
+               q: this.q,
+               page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       resetFilters() {
+         this.action = 'Semua';
+         this.targetSheet = 'Semua';
+         this.q = '';
+         this.refreshAuditLog(true);
+       },
+       goToPage(p) {
+         this.page = Number(p || 1);
+         this.refreshAuditLog(false);
+       },
+       exportHref() {
+         const params = new URLSearchParams({
+           action: this.action,
+           target_sheet: this.targetSheet,
+           q: this.q
+         });
+         return '/workspace/settings/audit-log/export.xlsx?' + params.toString();
+       }
+     }"
+     @htmx:before-request.window="if ($event.detail.elt && $event.detail.elt.closest('#workspace-audit-log')) { isLoading = true; }"
+     @htmx:after-request.window="isLoading = false"
+     class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-section flex flex-col gap-gutter-lg">
+
+  <!-- 1. Clean Page Header (Read-Only + Excel Export) -->
+<header class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+    <div>
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-1 tabular-nums">
+        Settings · Admin Only · Dept. IT DCP · {{ al.today_label }}
+      </span>
+      <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface">
+        Audit Log
+      </h1>
+    </div>
+
+    <div role="group" aria-label="Aksi halaman" class="{{ workspace_toolbar }}">
+      <a :href="exportHref()"
+         href="/workspace/settings/audit-log/export.xlsx"
+         hx-boost="false"
+         title="Download Excel"
+         class="{{ workspace_toolbar_export }}">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
+        <span>Excel</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- 2. Ringkas 1-Bar Search + 2 Filters (Aksi & Target Sheet) -->
+  <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+    <div class="relative w-full sm:w-80">
+      <span class="material-symbols-outlined text-label-lg text-slate absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+      <input type="search"
+             x-model="q"
+             @input.debounce.300ms="refreshAuditLog(true)"
+             @keydown.enter.prevent="refreshAuditLog(true)"
+             placeholder="Cari user, sheet, record ID, atau ringkasan..."
+             aria-label="Cari entri audit log"
+             class="w-full pl-9 pr-4 py-1.5 rounded-full border border-border bg-surface focus:border-primary focus:ring-primary/20 font-body text-label-md text-on-surface placeholder:text-slate">
+    </div>
+
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <select x-model="action"
+              @change="refreshAuditLog(true)"
+              aria-label="Filter Aksi"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[200px]">
+        <template x-for="act in actionFilters" :key="'al-act-' + act">
+          <option :value="act" x-text="act === 'Semua' ? 'Semua Aksi' : act"></option>
+        </template>
+      </select>
+
+      <select x-model="targetSheet"
+              @change="refreshAuditLog(true)"
+              aria-label="Filter Target Sheet"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[220px]">
+        <template x-for="sh in sheetFilters" :key="'al-sh-' + sh">
+          <option :value="sh" x-text="sh === 'Semua' ? 'Semua Target Sheet' : sh"></option>
+        </template>
+      </select>
+
+      <button type="button"
+              x-show="hasActiveFilters()"
+              x-cloak
+              @click="resetFilters()"
+              class="font-label text-label-md text-primary-hover hover:text-ink shrink-0 transition-colors">
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. HTMX Swappable Table + Loading Overlay -->
+  <div class="relative">
+    <div x-show="isLoading"
+         x-cloak
+         x-transition.opacity.duration.150ms
+         class="absolute inset-0 z-20 rounded-xl bg-canvas/70 backdrop-blur-[1px] flex items-start justify-center pt-14"
+         role="status"
+         aria-live="polite">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border shadow-md font-label text-label-md text-on-surface">
+        <span class="material-symbols-outlined text-label-lg text-primary animate-spin" aria-hidden="true">progress_activity</span>
+        <span>Memuat Audit Log...</span>
+      </div>
+    </div>
+    {% include "partials/workspace_audit_log_content.html" %}
+  </div>
+</div>
+{% endblock %}

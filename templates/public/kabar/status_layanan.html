@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Status Layanan Aplikasi — DCP Portal{% endblock %}
+
+{% block content %}
+<div id="status-layanan-page">
+
+  <!-- 1. Editorial Header -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-gutter-lg">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-slate mb-gutter-lg">
+      <a href="/" class="hover:text-primary-hover transition-colors duration-micro-interaction">Beranda</a>
+      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+      <span class="text-on-surface font-semibold" aria-current="page">Status Layanan</span>
+    </nav>
+
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-lg">
+      <div class="max-w-3xl">
+        <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">
+          Kabar &amp; Status · Dept. IT DCP
+        </span>
+        <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-surface text-balance mb-gutter-sm">
+          Status Layanan Aplikasi
+        </h1>
+        <p class="font-body text-body-md md:text-body-lg text-on-surface-muted max-w-prose text-pretty">
+          Informasi kondisi operasional terkini untuk seluruh layanan aplikasi bisnis &amp; korporasi di bawah naungan Dept. IT DCP — Divisi IT APS dalam bahasa yang ringkas dan mudah dipahami.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-gutter-sm shrink-0">
+        <a href="/jadwal-pemeliharaan"
+           class="inline-flex items-center gap-gutter-xs rounded-full bg-transparent border border-border hover:border-primary-hover px-gutter-lg py-gutter-sm font-label text-label-md text-on-surface hover:text-primary-hover transition-colors duration-micro-interaction">
+          <span class="material-symbols-outlined text-title-md text-primary-hover" aria-hidden="true">calendar_month</span>
+          <span>Lihat Jadwal Pemeliharaan</span>
+        </a>
+        <a href="/bantuan"
+           class="inline-flex items-center gap-gutter-xs rounded-full bg-primary-hover hover:bg-ink text-on-ink px-gutter-lg py-gutter-sm font-label text-label-md transition-colors duration-micro-interaction active:scale-95">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">support_agent</span>
+          <span>Laporkan Kendala</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Live Status Panel + Application List (HTMX Target) -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-gutter-xl" data-aos="fade-up">
+    {% include "partials/status_page_live.html" %}
+  </section>
+
+  <!-- 3. Plain-Language Status Legend (transparent directly on background) -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-section" data-aos="fade-up">
+    <div class="pt-gutter-md">
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">Panduan Membaca Status</span>
+      <h2 class="font-headline text-headline-md text-on-surface mb-gutter-lg">Arti Indikator Kondisi Layanan</h2>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
+        <div class="border-l-2 border-success pl-gutter-md flex flex-col gap-gutter-xs">
+          <span class="inline-flex items-center gap-gutter-xs text-success font-label text-label-sm uppercase">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span>Berjalan Normal</span>
+          </span>
+          <p class="font-body text-body-md text-on-surface-muted">
+            Seluruh fungsi transaksi dan integrasi berjalan optimal sesuai target ketersediaan 99,9%.
+          </p>
+        </div>
+
+        <div class="border-l-2 border-warning pl-gutter-md flex flex-col gap-gutter-xs">
+          <span class="inline-flex items-center gap-gutter-xs text-warning font-label text-label-sm uppercase">
+            <span class="w-2 h-2 rounded-full bg-warning" aria-hidden="true"></span>
+            <span>Pemeliharaan Terjadwal</span>
+          </span>
+          <p class="font-body text-body-md text-on-surface-muted">
+            Peningkatan sistem terencana pada jendela waktu WIB di luar jam sibuk; layanan kembali normal otomatis usai jendela selesai.
+          </p>
+        </div>
+
+        <div class="border-l-2 border-danger pl-gutter-md flex flex-col gap-gutter-xs">
+          <span class="inline-flex items-center gap-gutter-xs text-danger font-label text-label-sm uppercase">
+            <span class="w-2 h-2 rounded-full bg-danger" aria-hidden="true"></span>
+            <span>Gangguan / Penanganan</span>
+          </span>
+          <p class="font-body text-body-md text-on-surface-muted">
+            Tim operasional L1–L3 siaga penuh melakukan pemulihan layanan sesuai prioritas dan SLA resmi divisi.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+{% endblock %}

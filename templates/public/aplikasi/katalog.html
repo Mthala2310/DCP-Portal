@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Katalog Aplikasi — DCP Portal | Divisi IT APS{% endblock %}
+
+{% block content %}
+<div id="katalog-aplikasi"
+     x-data="{
+       activeCategory: '{{ selected_category }}',
+       searchQuery: '{{ query }}'
+     }"
+     @reset-app-filters.window="activeCategory = 'Semua'; searchQuery = ''">
+
+  <!-- 1. Editorial Header + Search & Category Filter Bar -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-gutter-xl">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-slate mb-gutter-lg">
+      <a href="/" class="hover:text-primary-hover transition-colors duration-micro-interaction">Beranda</a>
+      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+      <span class="text-on-surface font-semibold" aria-current="page">Katalog Aplikasi</span>
+    </nav>
+
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-xl mb-gutter-xl" data-aos="fade-up">
+      <div class="max-w-3xl flex flex-col gap-gutter-sm">
+        <span class="inline-flex items-center gap-gutter-xs self-start rounded-full bg-primary-tint text-primary-hover px-gutter-md py-gutter-xs font-label text-label-sm uppercase">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">apps</span>
+          <span>Direktori Layanan · Dept. IT DCP</span>
+        </span>
+        <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-surface text-balance">
+          Katalog Aplikasi Bisnis &amp; Korporasi
+        </h1>
+        <p class="font-body text-body-md md:text-body-lg text-on-surface-muted max-w-prose text-pretty">
+          Jelajahi seluruh aplikasi yang dikawal Departemen IT Delivery Channel, Payment &amp; Integration System (DCP) — Divisi IT APS beserta fungsi bisnis, model dukungan, dan PIC penanggung jawabnya.
+        </p>
+      </div>
+
+      <div class="bg-surface border border-border rounded-xl px-gutter-lg py-gutter-md flex items-center gap-gutter-md shrink-0 shadow-sm">
+        <div class="w-10 h-10 rounded-full bg-primary-tint text-primary-hover flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">apps</span>
+        </div>
+        <div>
+          <p class="font-title text-title-md text-on-surface tabular-nums">{{ total_apps }} Aplikasi Aktif</p>
+          <p class="font-body text-label-md text-charcoal">Dept. IT DCP · Divisi IT APS</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Search & HTMX Category Filter Bar -->
+    <div class="bg-surface border border-border rounded-xl p-gutter-md shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-gutter-md"
+         data-aos="fade-up">
+      <div class="relative flex-1 lg:max-w-md flex items-center">
+        <span class="material-symbols-outlined text-title-md text-charcoal absolute left-gutter-md pointer-events-none" aria-hidden="true">search</span>
+        <input id="app-search-input"
+               type="search"
+               name="q"
+               x-model="searchQuery"
+               hx-get="/partials/aplikasi-catalog"
+               hx-trigger="keyup changed delay:200ms, search"
+               hx-include="#app-category-input"
+               hx-target="#aplikasi-cards-container"
+               hx-indicator="#app-loading-indicator"
+               placeholder="Cari nama aplikasi, fitur, atau PIC..."
+               aria-label="Cari aplikasi"
+               class="w-full rounded-full bg-canvas border border-border pl-11 pr-10 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-slate focus:border-primary focus:ring-primary">
+        <span id="app-loading-indicator"
+              class="htmx-indicator material-symbols-outlined text-title-md text-primary-hover animate-spin absolute right-gutter-md pointer-events-none"
+              aria-hidden="true">progress_activity</span>
+        <input id="app-category-input" type="hidden" name="category" :value="activeCategory">
+      </div>
+
+      <div role="group"
+           aria-label="Filter Kategori Aplikasi"
+           class="flex flex-nowrap items-center gap-gutter-xs overflow-x-auto no-scrollbar shrink-0">
+        {% for cat in categories %}
+        <button type="button"
+                @click="activeCategory = '{{ cat }}'"
+                hx-get="/partials/aplikasi-catalog"
+                hx-vals='{"category": "{{ cat }}"}'
+                hx-include="#app-search-input"
+                hx-target="#aplikasi-cards-container"
+                hx-indicator="#app-loading-indicator"
+                :aria-pressed="activeCategory === '{{ cat }}'"
+                :class="activeCategory === '{{ cat }}'
+                  ? 'bg-ink text-on-ink border-ink'
+                  : 'bg-canvas border-border text-charcoal hover:border-primary-hover'"
+                class="px-gutter-md py-gutter-xs rounded-full border font-label text-label-md whitespace-nowrap transition-colors duration-micro-interaction active:scale-95">
+          {{ cat }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 3-Column Grid of 4:3 Image Cards (HTMX Target) -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-section">
+    <div id="aplikasi-cards-container" data-aos="fade-up">
+      {% include "partials/aplikasi_cards.html" %}
+    </div>
+  </section>
+
+</div>
+{% endblock %}

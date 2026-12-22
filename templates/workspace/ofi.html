@@ -1,0 +1,511 @@
+{% extends "base.html" %}
+
+{% block title %}OFI Log — Workspace DCP Portal{% endblock %}
+
+{% block content %}
+<script id="ofi-init" type="application/json">{{ {
+  "year": ofi.filters.year,
+  "status": ofi.filters.status,
+  "q": ofi.filters.q,
+  "page": ofi.page,
+  "today_iso": ofi.today_iso,
+  "year_filters": ofi.year_filters,
+  "status_filters": ofi.status_filters,
+  "status_options": ofi.status_options,
+  "pic_options": ofi.pic_options
+} | tojson }}</script>
+
+<div id="workspace-ofi-log" x-data="{
+       year: 'Semua',
+       status: 'Semua',
+       q: '',
+       page: 1,
+       todayIso: '',
+       yearFilters: ['Semua'],
+       statusFilters: ['Semua'],
+       statusOptions: ['Open', 'In Progress', 'Closed'],
+       picOptions: [],
+       isLoading: false,
+       detailOpen: false,
+       detailRow: null,
+       drawerOpen: false,
+       drawerMode: 'create',
+       form: {
+         row_number: 0,
+         item_id: '',
+         tanggal: '',
+         opportunity_for_improvement: '',
+         gap: '',
+         improvement: '',
+         tujuan: '',
+         pic: '',
+         status: 'Open',
+         keterangan: ''
+       },
+       deleteOpen: false,
+       deleteTarget: null,
+       toastOpen: false,
+       toastMsg: '',
+       toastTimer: null,
+       init() {
+         try {
+           const cfg = JSON.parse(document.getElementById('ofi-init').textContent);
+           this.year = cfg.year || 'Semua';
+           this.status = cfg.status || 'Semua';
+           this.q = cfg.q || '';
+           this.page = Number(cfg.page || 1);
+           this.todayIso = cfg.today_iso || '';
+           if (Array.isArray(cfg.year_filters)) this.yearFilters = cfg.year_filters;
+           if (Array.isArray(cfg.status_filters)) this.statusFilters = cfg.status_filters;
+           if (Array.isArray(cfg.status_options)) this.statusOptions = cfg.status_options;
+           this.picOptions = cfg.pic_options || [];
+         } catch (e) {}
+       },
+       syncMeta() {
+         try {
+           const el = document.getElementById('ofi-meta-payload');
+           if (!el) return;
+           const meta = JSON.parse(el.textContent);
+           if (meta.filters) {
+             this.year = meta.filters.year || 'Semua';
+             this.status = meta.filters.status || 'Semua';
+           }
+           if (Array.isArray(meta.year_filters)) this.yearFilters = meta.year_filters;
+           if (Array.isArray(meta.status_filters)) this.statusFilters = meta.status_filters;
+           if (Array.isArray(meta.status_options)) this.statusOptions = meta.status_options;
+           if (Array.isArray(meta.pic_options)) this.picOptions = meta.pic_options;
+           if (meta.page) this.page = Number(meta.page);
+         } catch (e) {}
+       },
+       hasActiveFilters() {
+         return this.year !== 'Semua' || this.status !== 'Semua' || (this.q && this.q.trim() !== '');
+       },
+       refreshOfi(resetPage = true) {
+         if (resetPage) this.page = 1;
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('GET', '/workspace/partials/ofi', {
+             target: '#ofi-live-region',
+             swap: 'outerHTML',
+             values: {
+               year: this.year,
+               status: this.status,
+               q: this.q,
+               page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       resetFilters() {
+         this.year = 'Semua';
+         this.status = 'Semua';
+         this.q = '';
+         this.refreshOfi(true);
+       },
+       goToPage(p) {
+         this.page = Number(p || 1);
+         this.refreshOfi(false);
+       },
+       exportHref() {
+         const params = new URLSearchParams({
+           year: this.year,
+           status: this.status,
+           q: this.q
+         });
+         return '/workspace/directory-notes/ofi/export.xlsx?' + params.toString();
+       },
+       toggleStatus(rowNum, itemId, nextStatus) {
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('POST', '/workspace/directory-notes/ofi/status', {
+             target: '#ofi-live-region',
+             swap: 'outerHTML',
+             values: {
+               row_number: rowNum,
+               item_id: itemId,
+               status: nextStatus,
+               active_year: this.year,
+               active_status: this.status,
+               active_q: this.q,
+               active_page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       openDetail(row) {
+         if (!row) return;
+         this.detailRow = row;
+         this.detailOpen = true;
+       },
+       openCreate() {
+         this.drawerMode = 'create';
+         this.form = {
+           row_number: 0,
+           item_id: '',
+           tanggal: this.todayIso || '',
+           opportunity_for_improvement: '',
+           gap: '',
+           improvement: '',
+           tujuan: '',
+           pic: '',
+           status: 'Open',
+           keterangan: ''
+         };
+         this.drawerOpen = true;
+       },
+       openEdit(row) {
+         if (!row) return;
+         this.detailOpen = false;
+         this.drawerMode = 'edit';
+         this.form = {
+           row_number: Number(row.rowNumber || 0),
+           item_id: row.id || '',
+           tanggal: row.tanggal || '',
+           opportunity_for_improvement: row.opportunity_for_improvement || '',
+           gap: row.gap || '',
+           improvement: row.improvement || '',
+           tujuan: row.tujuan || '',
+           pic: row.pic || '',
+           status: row.status || 'Open',
+           keterangan: row.keterangan || ''
+         };
+         this.drawerOpen = true;
+       },
+       promptDelete(row) {
+         if (!row) return;
+         this.deleteTarget = row;
+         this.deleteOpen = true;
+       },
+       showToast(msg) {
+         this.toastMsg = msg || 'Perubahan OFI tersimpan';
+         this.toastOpen = true;
+         if (this.toastTimer) clearTimeout(this.toastTimer);
+         this.toastTimer = setTimeout(() => { this.toastOpen = false; }, 3200);
+       }
+     }"
+    @htmx:before-request.window="if ($event.detail.elt && $event.detail.elt.closest('#workspace-ofi-log')) { isLoading = true; }"
+    @htmx:after-request.window="isLoading = false"
+    @htmx:response-error.window="isLoading = false; showToast('Gagal memproses permintaan ke server')"
+    @workspace-toast.window="showToast($event.detail && $event.detail.message ? $event.detail.message : 'Berhasil diperbarui')"
+    @keydown.window.escape="detailOpen = false; drawerOpen = false; deleteOpen = false"
+    class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-section flex flex-col gap-gutter-lg">
+
+    <!-- 1. Clean Page Header -->
+<header
+        class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+        <div>
+            <span class="font-label text-label-sm uppercase text-primary-hover block mb-1 tabular-nums">
+                Directory &amp; Notes · Dept. IT DCP · {{ ofi.today_label }}
+            </span>
+            <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface">
+                OFI Log (Opportunity For Improvement)
+            </h1>
+        </div>
+
+        <div role="group" aria-label="Aksi halaman" class="{{ workspace_toolbar }}">
+            <a :href="exportHref()" href="/workspace/directory-notes/ofi/export.xlsx" hx-boost="false"
+                title="Download Excel"
+                class="{{ workspace_toolbar_export }}">
+                <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
+                <span>Excel</span>
+            </a>
+
+            {% if can_edit %}
+            <button type="button" @click="openCreate()"
+                class="{{ workspace_toolbar_primary }}">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+                <span>Catat OFI Baru</span>
+            </button>
+            {% endif %}
+        </div>
+    </header>
+
+    <!-- 2. Ringkas 1-Bar Search + 2 Filters Only (Status & Tahun) -->
+    <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+        <div class="relative w-full sm:w-80">
+            <span
+                class="material-symbols-outlined text-label-lg text-slate absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true">search</span>
+            <input type="search" x-model="q" @input.debounce.300ms="refreshOfi(true)"
+                @keydown.enter.prevent="refreshOfi(true)" placeholder="Cari OFI, gap, improvement, PIC..."
+                aria-label="Cari OFI"
+                class="w-full pl-9 pr-4 py-1.5 rounded-full border border-border bg-surface focus:border-primary focus:ring-primary/20 font-body text-label-md text-on-surface placeholder:text-slate">
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+            <select x-model="status" @change="refreshOfi(true)" aria-label="Filter Status OFI"
+                class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[190px]">
+                <template x-for="st in statusFilters" :key="'ofi-st-' + st">
+                    <option :value="st" x-text="st === 'Semua' ? 'Semua Status' : st"></option>
+                </template>
+            </select>
+
+            <select x-model="year" @change="refreshOfi(true)" aria-label="Filter Tahun OFI"
+                class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[170px]">
+                <template x-for="yr in yearFilters" :key="'ofi-yr-' + yr">
+                    <option :value="yr" x-text="yr === 'Semua' ? 'Semua Tahun' : ('Tahun ' + yr)"></option>
+                </template>
+            </select>
+
+            <button type="button" x-show="hasActiveFilters()" x-cloak @click="resetFilters()"
+                class="font-label text-label-md text-primary-hover hover:text-ink shrink-0 transition-colors">
+                Reset
+            </button>
+        </div>
+    </div>
+
+    <!-- 3. HTMX Swappable Table + Loading Overlay -->
+    <div class="relative">
+        <div x-show="isLoading" x-cloak x-transition.opacity.duration.150ms
+            class="absolute inset-0 z-20 rounded-xl bg-canvas/70 backdrop-blur-[1px] flex items-start justify-center pt-14"
+            role="status" aria-live="polite">
+            <div
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border shadow-md font-label text-label-md text-on-surface">
+                <span class="material-symbols-outlined text-label-lg text-primary animate-spin"
+                    aria-hidden="true">progress_activity</span>
+                <span>Menarik data Google Sheets...</span>
+            </div>
+        </div>
+        {% include "partials/workspace_ofi_content.html" %}
+    </div>
+
+    <!-- Detail Inspector Slide-Over Drawer (9 Sheet Columns) -->
+    <div x-show="detailOpen" x-cloak class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+        role="dialog" aria-modal="true" aria-labelledby="ofi-detail-title">
+        <div @click="detailOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+        <div x-show="detailOpen" x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+            x-transition:enter-end="translate-y-0 md:translate-x-0" x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="translate-y-0 md:translate-x-0"
+            x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+            class="relative z-10 w-full md:max-w-2xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+                <div>
+                    <span class="font-label text-label-sm uppercase text-primary-hover"
+                        x-text="detailRow ? ('OFI #' + detailRow.no + ' · ' + detailRow.tanggal_display) : ''"></span>
+                    <h2 id="ofi-detail-title" class="font-title text-title-md text-on-surface mt-0.5 text-pretty"
+                        x-text="detailRow ? (detailRow.opportunity_for_improvement || 'Detail OFI') : ''"></h2>
+                </div>
+                <button type="button" @click="detailOpen = false" aria-label="Tutup detail"
+                    class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal shrink-0">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+                </button>
+            </div>
+
+            <template x-if="detailRow">
+                <div class="flex flex-col gap-gutter-md text-xs">
+                    <div class="grid grid-cols-3 gap-gutter-sm rounded-xl bg-canvas border border-border p-3">
+                        <div><span class="font-label text-slate uppercase block">Tanggal</span><span
+                                class="font-semibold text-on-surface tabular-nums"
+                                x-text="detailRow.tanggal_display || '—'"></span></div>
+                        <div><span class="font-label text-slate uppercase block">PIC</span><span
+                                class="font-semibold text-on-surface" x-text="detailRow.pic || '—'"></span></div>
+                        <div><span class="font-label text-slate uppercase block">Status</span><span
+                                class="font-semibold text-primary-hover" x-text="detailRow.status || 'Open'"></span>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl bg-canvas border border-border p-4 space-y-1">
+                        <span class="font-label text-slate uppercase block">Gap</span>
+                        <p class="font-body text-charcoal whitespace-pre-line leading-relaxed"
+                            x-text="detailRow.gap || '—'"></p>
+                    </div>
+
+                    <div class="rounded-xl bg-canvas border border-border p-4 space-y-1">
+                        <span class="font-label text-slate uppercase block">Improvement</span>
+                        <p class="font-body text-charcoal whitespace-pre-line leading-relaxed"
+                            x-text="detailRow.improvement || '—'"></p>
+                    </div>
+
+                    <div class="rounded-xl bg-canvas border border-border p-4 space-y-1">
+                        <span class="font-label text-slate uppercase block">Tujuan</span>
+                        <p class="font-body text-charcoal whitespace-pre-line leading-relaxed"
+                            x-text="detailRow.tujuan || '—'"></p>
+                    </div>
+
+                    <div class="rounded-xl bg-canvas border border-border p-4 space-y-1">
+                        <span class="font-label text-slate uppercase block">Keterangan</span>
+                        <p class="font-body text-charcoal whitespace-pre-line leading-relaxed"
+                            x-text="detailRow.keterangan || '—'"></p>
+                    </div>
+                </div>
+            </template>
+
+            {% if can_edit %}
+            <div class="flex items-center justify-end gap-gutter-sm pt-2 border-t border-border">
+                <button type="button" @click="openEdit(detailRow)"
+                    class="inline-flex items-center gap-1.5 rounded-full bg-primary hover:bg-primary-hover text-on-ink px-4 py-1.5 font-label text-label-md">
+                    <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+                    <span>Edit OFI Ini</span>
+                </button>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if can_edit %}
+    <datalist id="ofi-pic-list">
+        <template x-for="itemPic in picOptions" :key="'dl-ofi-pic-' + itemPic">
+            <option :value="itemPic"></option>
+        </template>
+    </datalist>
+
+    <!-- Slide-Over Drawer: Tambah / Edit OFI -->
+    <div x-show="drawerOpen" x-cloak class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+        role="dialog" aria-modal="true" aria-labelledby="ofi-drawer-title">
+        <div @click="drawerOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+
+        <div x-show="drawerOpen" x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+            x-transition:enter-end="translate-y-0 md:translate-x-0" x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="translate-y-0 md:translate-x-0"
+            x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+            class="relative z-10 w-full md:max-w-xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+                <div>
+                    <span class="font-label text-label-sm uppercase text-primary-hover">Sheet OFI</span>
+                    <h2 id="ofi-drawer-title" class="font-title text-title-lg text-on-surface"
+                        x-text="drawerMode === 'edit' ? 'Edit Catatan OFI' : 'Catat OFI Baru'"></h2>
+                </div>
+                <button type="button" @click="drawerOpen = false" aria-label="Tutup form"
+                    class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+                </button>
+            </div>
+
+            <form hx-post="/workspace/directory-notes/ofi" hx-target="#ofi-live-region" hx-swap="outerHTML"
+                hx-indicator="#ofi-save-spin" @htmx:after-request="if($event.detail.successful){ drawerOpen = false; }"
+                class="flex flex-col gap-gutter-md">
+                <input type="hidden" name="row_number" :value="form.row_number">
+                <input type="hidden" name="item_id" :value="form.item_id">
+                <input type="hidden" name="active_year" :value="year">
+                <input type="hidden" name="active_status" :value="status">
+                <input type="hidden" name="active_q" :value="q">
+                <input type="hidden" name="active_page" :value="page">
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+                    <div>
+                        <label for="ofi-tgl" class="block font-label text-label-md text-on-surface mb-1">Tanggal</label>
+                        <input id="ofi-tgl"
+                            :type="(!form.tanggal || /^\d{4}-\d{2}-\d{2}/.test(form.tanggal)) ? 'date' : 'text'"
+                            name="tanggal" x-model="form.tanggal" required
+                            class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+                    </div>
+                    <div>
+                        <label for="ofi-pic" class="block font-label text-label-md text-on-surface mb-1">PIC</label>
+                        <input id="ofi-pic" type="text" list="ofi-pic-list" name="pic" x-model="form.pic"
+                            placeholder="Nama lengkap"
+                            class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+                    </div>
+                    <div>
+                        <label for="ofi-status"
+                            class="block font-label text-label-md text-on-surface mb-1">Status</label>
+                        <select id="ofi-status" name="status" x-model="form.status"
+                            class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+                            <template x-for="st in statusOptions" :key="'form-ofi-st-' + st">
+                                <option :value="st" x-text="st"></option>
+                            </template>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="ofi-title" class="block font-label text-label-md text-on-surface mb-1">Opportunity For
+                        Improvement</label>
+                    <textarea id="ofi-title" name="opportunity_for_improvement" rows="2"
+                        x-model="form.opportunity_for_improvement" required
+                        placeholder="Contoh: Otomatisasi alert threshold disk > 80% GB Online"
+                        class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+                </div>
+
+                <div>
+                    <label for="ofi-gap" class="block font-label text-label-md text-on-surface mb-1">Gap</label>
+                    <textarea id="ofi-gap" name="gap" rows="2" x-model="form.gap"
+                        placeholder="Kondisi atau kendala operasional saat ini..."
+                        class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+                </div>
+
+                <div>
+                    <label for="ofi-imp" class="block font-label text-label-md text-on-surface mb-1">Improvement</label>
+                    <textarea id="ofi-imp" name="improvement" rows="2" x-model="form.improvement"
+                        placeholder="Rencana perbaikan atau inisiatif yang dilakukan..."
+                        class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+                </div>
+
+                <div>
+                    <label for="ofi-tujuan" class="block font-label text-label-md text-on-surface mb-1">Tujuan</label>
+                    <textarea id="ofi-tujuan" name="tujuan" rows="2" x-model="form.tujuan"
+                        placeholder="Target peningkatan layanan atau dampak yang diharapkan..."
+                        class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+                </div>
+
+                <div>
+                    <label for="ofi-ket" class="block font-label text-label-md text-on-surface mb-1">Keterangan</label>
+                    <textarea id="ofi-ket" name="keterangan" rows="2" x-model="form.keterangan"
+                        placeholder="Catatan progres tambahan..."
+                        class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+                    <button type="button" @click="drawerOpen = false"
+                        class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal">Batal</button>
+                    <button type="submit"
+                        class="inline-flex items-center gap-1.5 px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md shadow-sm disabled:opacity-60">
+                        <span x-text="drawerMode === 'edit' ? 'Simpan Perubahan' : 'Simpan ke Sheet'">Simpan ke
+                            Sheet</span>
+                        <span id="ofi-save-spin"
+                            class="htmx-indicator material-symbols-outlined text-label-lg animate-spin"
+                            aria-hidden="true">progress_activity</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Hapus OFI -->
+    <div x-show="deleteOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md"
+        role="dialog" aria-modal="true">
+        <div @click="deleteOpen = false" class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+        <div
+            class="relative z-10 w-full max-w-md bg-surface rounded-xl border border-border shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+            <div>
+                <span class="font-label text-label-sm uppercase text-danger">Konfirmasi Hapus</span>
+                <h3 class="font-title text-title-md text-on-surface mt-1">Hapus catatan OFI ini?</h3>
+                <p class="font-body text-label-md text-slate mt-1"
+                    x-text="deleteTarget ? ('#' + deleteTarget.no + ' · ' + (deleteTarget.opportunity_for_improvement || '-')) : ''">
+                </p>
+            </div>
+            <form hx-post="/workspace/directory-notes/ofi/delete" hx-target="#ofi-live-region" hx-swap="outerHTML"
+                @htmx:after-request="if($event.detail.successful){ deleteOpen = false; }"
+                class="flex items-center justify-end gap-gutter-sm">
+                <input type="hidden" name="row_number" :value="deleteTarget ? (deleteTarget.rowNumber || 0) : 0">
+                <input type="hidden" name="item_id" :value="deleteTarget ? (deleteTarget.id || '') : ''">
+                <input type="hidden" name="active_year" :value="year">
+                <input type="hidden" name="active_status" :value="status">
+                <input type="hidden" name="active_q" :value="q">
+                <input type="hidden" name="active_page" :value="page">
+                <button type="button" @click="deleteOpen = false"
+                    class="px-4 py-1.5 rounded-full border border-border bg-canvas font-label text-label-md text-charcoal">Batal</button>
+                <button type="submit"
+                    class="px-4 py-1.5 rounded-full bg-danger hover:bg-danger/90 text-on-ink font-label text-label-md">Hapus
+                    OFI</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Dark Pill Toast Notification -->
+    <div x-show="toastOpen" x-cloak x-transition.opacity.duration.200ms
+        class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-2.5 rounded-full bg-ink text-on-ink shadow-xl flex items-center gap-gutter-sm font-label text-label-md"
+        role="status" aria-live="polite">
+        <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">check_circle</span>
+        <span x-text="toastMsg"></span>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}DCP Portal — Dept. IT Delivery Channel, Payment &amp; Integration System | Divisi IT APS{% endblock %}</title>
+  <meta name="description" content="Portal informasi resmi Departemen IT Delivery Channel, Payment &amp; Integration System (DCP), Divisi IT Application Services BNI — status layanan aplikasi, jadwal pemeliharaan, dan panduan dukungan.">
+
+  <!-- Tailwind CSS + DCP Design System Config -->
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'primary': '#EA580C',
+            'primary-hover': '#C2410C',
+            'primary-tint': '#FFF1EB',
+            'on-primary-tint': '#111827',
+            'ink': '#111827',
+            'on-ink': '#FFFFFF',
+            'charcoal': '#374151',
+            'slate': '#6B7280',
+            'border': '#E5E7EB',
+            'surface-subtle': '#F3F4F6',
+            'canvas': '#F9F8F6',
+            'surface': '#FFFFFF',
+            'on-surface': '#111827',
+            'on-surface-muted': '#374151',
+            'outline': '#6B7280',
+            'success': '#0C875E',
+            'warning': '#A56A07',
+            'danger': '#D83D3D',
+          },
+          borderRadius: {
+            'sm': '6px',
+            'DEFAULT': '10px',
+            'md': '12px',
+            'lg': '16px',
+            'xl': '24px',
+            'full': '9999px',
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '16px',
+            'gutter-lg': '24px',
+            'gutter-xl': '32px',
+            'section': '64px',
+            'page-margin': '24px',
+          },
+          fontFamily: {
+            'display': ['"Montserrat"', 'sans-serif'],
+            'headline': ['"Montserrat"', 'sans-serif'],
+            'title': ['"Montserrat"', 'sans-serif'],
+            'body': ['"Montserrat"', 'sans-serif'],
+            'label': ['"Montserrat"', 'sans-serif'],
+          },
+          fontSize: {
+            'display-lg': ['48px', { lineHeight: '1.15', letterSpacing: '-0.02em', fontWeight: '700' }],
+            'display-lg-mobile': ['32px', { lineHeight: '1.15', letterSpacing: '-0.02em', fontWeight: '700' }],
+            'headline-lg': ['32px', { lineHeight: '1.2', letterSpacing: '-0.015em', fontWeight: '700' }],
+            'headline-md': ['24px', { lineHeight: '1.25', letterSpacing: '-0.01em', fontWeight: '700' }],
+            'title-lg': ['20px', { lineHeight: '1.3', letterSpacing: '0px', fontWeight: '600' }],
+            'title-md': ['18px', { lineHeight: '1.35', letterSpacing: '0px', fontWeight: '600' }],
+            'body-lg': ['16px', { lineHeight: '1.65', letterSpacing: '0px', fontWeight: '400' }],
+            'body-md': ['15px', { lineHeight: '1.65', letterSpacing: '0px', fontWeight: '400' }],
+            'label-lg': ['14px', { lineHeight: '1.4', letterSpacing: '0px', fontWeight: '600' }],
+            'label-md': ['13px', { lineHeight: '1.4', letterSpacing: '0px', fontWeight: '500' }],
+            'label-sm': ['12px', { lineHeight: '1.3', letterSpacing: '0.08em', fontWeight: '600' }],
+          },
+          transitionDuration: {
+            'micro-interaction': '180ms',
+            'component-transition': '220ms',
+            'scroll-reveal': '500ms',
+            'page-transition': '250ms',
+          },
+          transitionTimingFunction: {
+            'micro-interaction': 'ease-out',
+            'component-transition': 'cubic-bezier(0.2, 0, 0, 1)',
+            'scroll-reveal': 'cubic-bezier(0.2, 0, 0, 1)',
+            'page-transition': 'ease-in-out',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Fonts & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+
+  <!-- HTMX + Alpine.js + AOS (Public Portal Only) -->
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
+  {% if is_public_portal|default(true) %}
+  <link rel="stylesheet" href="https://unpkg.com/aos@2.3.4/dist/aos.css">
+  <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+  {% endif %}
+
+  <style>
+    [x-cloak] { display: none !important; }
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    body { font-family: 'Montserrat', sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @view-transition { navigation: auto; }
+    @keyframes dcp-indeterminate {
+      0% { transform: translateX(-100%) scaleX(0.35); }
+      50% { transform: translateX(30%) scaleX(0.6); }
+      100% { transform: translateX(120%) scaleX(0.35); }
+    }
+    .dcp-loader-bar {
+      animation: dcp-indeterminate 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      transform-origin: left center;
+    }
+    #dcp-top-loader { opacity: 0; transition: opacity 150ms ease; }
+    #dcp-top-loader.is-active { opacity: 1; }
+    #dcp-loading-pill {
+      opacity: 0; transform: translate(-50%, 10px);
+      pointer-events: none; transition: opacity 180ms ease, transform 180ms ease;
+    }
+    #dcp-loading-pill.is-active {
+      opacity: 1; transform: translate(-50%, 0);
+    }
+    .htmx-indicator { display: none; }
+    .htmx-request .htmx-indicator,
+    .htmx-request.htmx-indicator { display: inline-flex; opacity: 1; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="bg-canvas text-on-surface antialiased pb-20 md:pb-0"
+      hx-boost="true"
+      x-data="{
+        openMega: null,
+        mobileMenuOpen: false,
+        searchOpen: false,
+        toggleMega(key) { this.openMega = (this.openMega === key ? null : key); },
+        closeAll() { this.openMega = null; }
+      }"
+      @keydown.window.ctrl.k.prevent="searchOpen = true; $nextTick(() => $refs.searchInput?.focus())"
+      @keydown.window.meta.k.prevent="searchOpen = true; $nextTick(() => $refs.searchInput?.focus())"
+      @keydown.window.escape="openMega = null; mobileMenuOpen = false; searchOpen = false">
+
+  <!-- Global Top Progress Bar & Delayed Loading Pill (HTMX + Page Nav) -->
+  <div id="dcp-top-loader" aria-hidden="true"
+       class="fixed top-0 inset-x-0 z-[70] h-1 bg-primary-tint/80 overflow-hidden pointer-events-none">
+    <div class="dcp-loader-bar h-full w-1/2 bg-primary rounded-full"></div>
+  </div>
+  <div id="dcp-loading-pill" role="status" aria-live="polite"
+       class="fixed bottom-20 md:bottom-6 left-1/2 z-[70] px-4 py-2 rounded-full bg-ink text-on-ink shadow-xl flex items-center gap-2 font-label text-label-md">
+    <span class="material-symbols-outlined text-label-lg text-primary animate-spin" aria-hidden="true">progress_activity</span>
+    <span id="dcp-loading-text">Memuat data...</span>
+  </div>
+
+  {% macro nav_popover(menu_key, items, align_cls='left-0') %}
+  <div x-show="openMega === '{{ menu_key }}'"
+       x-cloak
+       x-transition:enter="transition ease-out duration-component-transition"
+       x-transition:enter-start="opacity-0 -translate-y-1"
+       x-transition:enter-end="opacity-100 translate-y-0"
+       x-transition:leave="transition ease-in duration-150"
+       x-transition:leave-start="opacity-100 translate-y-0"
+       x-transition:leave-end="opacity-0 -translate-y-1"
+       class="absolute {{ align_cls }} top-full mt-3 w-64 bg-surface rounded-xl shadow-xl border border-border p-2 z-50 flex flex-col gap-0.5">
+    {% for href, icon, label in items %}
+    <a href="{{ href }}"
+       @click="closeAll()"
+       class="flex items-center gap-gutter-sm px-2.5 py-2 rounded-lg text-on-surface hover:bg-primary-tint hover:text-primary-hover transition-colors duration-micro-interaction group">
+      <div class="w-8 h-8 rounded-md border border-border bg-canvas group-hover:border-primary/30 group-hover:bg-surface text-charcoal group-hover:text-primary-hover flex items-center justify-center shrink-0 transition-colors duration-micro-interaction">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">{{ icon }}</span>
+      </div>
+      <span class="font-title text-label-md whitespace-nowrap">{{ label }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endmacro %}
+
+  {% set workspace_mode = is_workspace_mode|default(false) %}
+  {% set can_sync = workspace_mode and current_user.role in ['Admin', 'Viewer'] %}
+  {% macro reload_button(excel=false, mobile=false) %}
+    {% set label = 'Reload Excel' if excel else 'Reload Sheet' %}
+    <form method="post" hx-boost="false" class="{{ 'w-full' if mobile else 'inline' }}"
+          {% if excel %}
+          action="/workspace/sync-excel" @submit.prevent="syncExcel($event.target.action)"
+          {% else %}
+          action="/workspace/refresh-cache"
+          @submit="$event.target.elements.next_url.value = location.pathname + location.search; window.dcpStartLoader('Menarik data dari Google Sheets…', true)"
+          {% endif %}>
+      {% if not excel %}<input type="hidden" name="next_url" value="/workspace">{% endif %}
+      <button type="submit" aria-label="{{ label }}" title="{{ label }}"
+              {% if can_sync %}:disabled="syncing"{% endif %}
+              {% if excel %}:aria-busy="syncing"{% endif %}
+              class="inline-flex items-center justify-center rounded-full hover:bg-surface hover:text-primary-hover text-charcoal transition-colors disabled:opacity-60 {{ 'w-full gap-1.5 px-3 py-2 font-label text-label-md' if mobile else 'w-8 h-8 duration-micro-interaction active:scale-95' }}">
+        <span class="material-symbols-outlined {{ 'text-label-lg' if mobile else 'text-title-md' }}"
+              {% if excel %}:class="{'animate-pulse': syncing}"{% endif %} aria-hidden="true">{{ 'cloud_sync' if excel else 'sync' }}</span>
+        {% if mobile %}<span>{{ label }}</span>{% endif %}
+      </button>
+    </form>
+  {% endmacro %}
+
+  <div class="min-h-screen flex flex-col"
+       {% if can_sync %}
+       x-data="{
+         syncing: false,
+         syncNotice: '',
+         init() {
+           const message = sessionStorage.getItem('workspace-sync-notice');
+           if (message) {
+             sessionStorage.removeItem('workspace-sync-notice');
+             this.notifySync(message);
+           }
+         },
+         notifySync(message) {
+           this.syncNotice = message;
+           setTimeout(() => { this.syncNotice = ''; }, 5000);
+         },
+         async syncExcel(url) {
+           if (this.syncing) return;
+           this.syncing = true;
+           this.mobileMenuOpen = false;
+           window.dcpStartLoader('Menyinkronkan Excel…', true);
+           try {
+             const response = await fetch(url, {method: 'POST', headers: {'HX-Request': 'true'}});
+             if (response.status === 401) { location.assign('/login'); return; }
+             const data = await response.json();
+             if (!response.ok) { this.notifySync(data.detail); return; }
+             sessionStorage.setItem('workspace-sync-notice', data.message);
+             location.reload();
+           } catch {
+             this.notifySync('Hasil sync belum diketahui. Periksa koneksi Anda.');
+           } finally {
+             this.syncing = false;
+             window.dcpStopLoader();
+           }
+         }
+       }"
+       {% endif %}>
+    {% if can_sync %}
+    <div x-cloak x-show="syncNotice" x-text="syncNotice" role="status" aria-live="polite"
+         class="fixed bottom-6 inset-x-4 md:left-auto md:right-6 z-[80] max-w-md rounded-2xl bg-ink text-on-ink px-5 py-3 shadow-xl font-label text-label-md"></div>
+    {% endif %}
+
+    <!-- Desktop Floating Pill Navbar (>= 768px) -->
+    <header class="hidden md:block sticky top-0 z-40 pt-gutter-md px-gutter-lg">
+      <nav aria-label="Navigasi Utama"
+           @click.outside="closeAll()"
+           class="max-w-7xl mx-auto bg-surface/95 backdrop-blur rounded-full border border-border shadow-sm px-gutter-lg py-gutter-sm flex items-center justify-between gap-gutter-md relative">
+
+        <!-- Brand -->
+        <a href="{{ '/workspace' if workspace_mode else '/' }}" class="flex items-center gap-gutter-sm shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full">
+          <div class="w-9 h-9 rounded-full bg-primary-hover text-on-ink flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">{{ 'hub' if workspace_mode else 'layers' }}</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-title text-label-lg text-on-surface leading-tight">DCP Portal</span>
+            <span class="font-label text-[11px] font-medium text-slate leading-tight tracking-normal">
+              {{ 'Workspace Operasional' if workspace_mode else 'Dept. IT DCP · Divisi IT APS' }}
+            </span>
+          </div>
+        </a>
+
+        <!-- Center Links (Anchored Compact Popover Menus) -->
+        {% if workspace_mode %}
+        <div class="hidden lg:flex items-center gap-gutter-md">
+          <a href="/workspace"
+             class="font-label text-label-md whitespace-nowrap transition-colors duration-micro-interaction {{ 'text-primary-hover font-semibold' if active_ws_menu == 'overview' else 'text-on-surface-muted hover:text-primary-hover' }}">
+            Overview
+          </a>
+
+          <div class="relative">
+            <button type="button"
+                    @click="toggleMega('ws-daily')"
+                    :aria-expanded="openMega === 'ws-daily'"
+                    class="inline-flex items-center gap-gutter-xs font-label text-label-md whitespace-nowrap transition-colors duration-micro-interaction {{ 'text-primary-hover font-semibold' if active_ws_menu == 'daily' else 'text-on-surface-muted hover:text-primary-hover' }}">
+              <span>Daily Work</span>
+              <span class="material-symbols-outlined text-label-lg transition-transform duration-micro-interaction" :class="openMega === 'ws-daily' ? 'rotate-180' : ''" aria-hidden="true">expand_more</span>
+            </button>
+            {{ nav_popover('ws-daily', [
+              ('/workspace/daily-work/annual-recap', 'summarize', 'Annual Recap'),
+              ('/workspace/daily-work/activities', 'event_note', 'Activity & Deployment'),
+              ('/workspace/daily-work/todo', 'checklist', 'To-Do List'),
+              ('/workspace/daily-work/meetings', 'groups', 'List Meeting'),
+              ('/workspace/daily-work/tickets-sla', 'confirmation_number', 'Tickets & SLA'),
+            ]) }}
+          </div>
+
+          <div class="relative">
+            <button type="button"
+                    @click="toggleMega('ws-requests')"
+                    :aria-expanded="openMega === 'ws-requests'"
+                    class="inline-flex items-center gap-gutter-xs font-label text-label-md whitespace-nowrap transition-colors duration-micro-interaction {{ 'text-primary-hover font-semibold' if active_ws_menu == 'requests' else 'text-on-surface-muted hover:text-primary-hover' }}">
+              <span>Requests &amp; Releases</span>
+              <span class="material-symbols-outlined text-label-lg transition-transform duration-micro-interaction" :class="openMega === 'ws-requests' ? 'rotate-180' : ''" aria-hidden="true">expand_more</span>
+            </button>
+            {{ nav_popover('ws-requests', [
+              ('/workspace/requests-releases/sr-ifm', 'sync_alt', 'SR IFM Pipeline'),
+              ('/workspace/requests-releases/referensi-sr', 'assignment', 'Referensi SR MR'),
+              ('/workspace/requests-releases/ba-deployment', 'verified', 'BA Deployment'),
+            ]) }}
+          </div>
+
+          <div class="relative">
+            <button type="button"
+                    @click="toggleMega('ws-health')"
+                    :aria-expanded="openMega === 'ws-health'"
+                    class="inline-flex items-center gap-gutter-xs font-label text-label-md whitespace-nowrap transition-colors duration-micro-interaction {{ 'text-primary-hover font-semibold' if active_ws_menu == 'health' else 'text-on-surface-muted hover:text-primary-hover' }}">
+              <span>System Health</span>
+              <span class="material-symbols-outlined text-label-lg transition-transform duration-micro-interaction" :class="openMega === 'ws-health' ? 'rotate-180' : ''" aria-hidden="true">expand_more</span>
+            </button>
+            {{ nav_popover('ws-health', [
+              ('/workspace/system-health/uptime', 'shield', 'Maximize Uptime'),
+              ('/workspace/system-health/capacity', 'dns', 'Capacity Planning'),
+            ]) }}
+          </div>
+
+          <div class="relative">
+            <button type="button"
+                    @click="toggleMega('ws-directory')"
+                    :aria-expanded="openMega === 'ws-directory'"
+                    class="inline-flex items-center gap-gutter-xs font-label text-label-md whitespace-nowrap transition-colors duration-micro-interaction {{ 'text-primary-hover font-semibold' if active_ws_menu == 'directory' else 'text-on-surface-muted hover:text-primary-hover' }}">
+              <span>Directory &amp; Notes</span>
+              <span class="material-symbols-outlined text-label-lg transition-transform duration-micro-interaction" :class="openMega === 'ws-directory' ? 'rotate-180' : ''" aria-hidden="true">expand_more</span>
+            </button>
+            {{ nav_popover('ws-directory', [
+              ('/workspace/directory-notes/aplikasi', 'apps', 'List Aplikasi'),
+              ('/workspace/directory-notes/handover', 'fact_check', 'Handover OTI'),
+              ('/workspace/directory-notes/ofi', 'lightbulb', 'OFI Log'),
+            ]) }}
+          </div>
+
+          {% if current_user and current_user.role == 'Admin' %}
+          <div class="relative">
+            <button type="button"
+                    @click="toggleMega('ws-settings')"
+                    :aria-expanded="openMega === 'ws-settings'"
+                    class="inline-flex items-center gap-gutter-xs font-label text-label-md whitespace-nowrap transition-colors duration-micro-interaction {{ 'text-primary-hover font-semibold' if active_ws_menu == 'settings' else 'text-on-surface-muted hover:text-primary-hover' }}">
+              <span>Settings</span>
+              <span class="material-symbols-outlined text-label-lg transition-transform duration-micro-interaction" :class="openMega === 'ws-settings' ? 'rotate-180' : ''" aria-hidden="true">expand_more</span>
+            </button>
+            {{ nav_popover('ws-settings', [
+              ('/workspace/settings/users', 'manage_accounts', 'User Management'),
+              ('/workspace/settings/audit-log', 'history', 'Audit Log'),
+            ], align_cls='right-0') }}
+          </div>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="hidden lg:flex items-center gap-gutter-lg">
+          <a href="/"
+             class="font-label text-label-md whitespace-nowrap transition-colors duration-micro-interaction {{ 'text-primary-hover font-semibold' if active_nav == 'home' else 'text-on-surface-muted hover:text-primary-hover' }}">
+            Beranda
+          </a>
+
+          <div class="relative">
+            <button type="button"
+                    @click="toggleMega('tentang')"
+                    :aria-expanded="openMega === 'tentang'"
+                    class="inline-flex items-center gap-gutter-xs font-label text-label-md whitespace-nowrap transition-colors duration-micro-interaction {{ 'text-primary-hover font-semibold' if active_nav == 'tentang' else 'text-on-surface-muted hover:text-primary-hover' }}">
+              <span>Tentang Kami</span>
+              <span class="material-symbols-outlined text-label-lg transition-transform duration-micro-interaction" :class="openMega === 'tentang' ? 'rotate-180' : ''" aria-hidden="true">expand_more</span>
+            </button>
+            {{ nav_popover('tentang', [
+              ('/tentang/profil-divisi', 'apartment', 'Profil Divisi & Dept.'),
+              ('/tentang/peran-dan-tata-kelola', 'account_tree', 'Peran & Tata Kelola'),
+              ('/tentang/tim-dan-pic', 'groups', 'Tim & Direktori PIC'),
+            ]) }}
+          </div>
+
+          <div class="relative">
+            <button type="button"
+                    @click="toggleMega('layanan')"
+                    :aria-expanded="openMega === 'layanan'"
+                    class="inline-flex items-center gap-gutter-xs font-label text-label-md whitespace-nowrap transition-colors duration-micro-interaction {{ 'text-primary-hover font-semibold' if active_nav == 'layanan' else 'text-on-surface-muted hover:text-primary-hover' }}">
+              <span>Layanan Kami</span>
+              <span class="material-symbols-outlined text-label-lg transition-transform duration-micro-interaction" :class="openMega === 'layanan' ? 'rotate-180' : ''" aria-hidden="true">expand_more</span>
+            </button>
+            {{ nav_popover('layanan', [
+              ('/layanan/rilis-dan-pembaruan', 'rocket_launch', 'Rilis & Pembaruan'),
+              ('/layanan/keandalan-dan-uptime', 'shield', 'Keandalan & Uptime'),
+              ('/layanan/dukungan-operasional', 'support_agent', 'Dukungan Operasional'),
+              ('/layanan/kapasitas-infrastruktur', 'dns', 'Kapasitas & Infrastruktur'),
+              ('/layanan/tata-kelola-handover', 'fact_check', 'Tata Kelola & Handover'),
+            ]) }}
+          </div>
+
+          <div class="relative">
+            <button type="button"
+                    @click="toggleMega('aplikasi')"
+                    :aria-expanded="openMega === 'aplikasi'"
+                    class="inline-flex items-center gap-gutter-xs font-label text-label-md whitespace-nowrap transition-colors duration-micro-interaction {{ 'text-primary-hover font-semibold' if active_nav == 'aplikasi' else 'text-on-surface-muted hover:text-primary-hover' }}">
+              <span>Aplikasi</span>
+              <span class="material-symbols-outlined text-label-lg transition-transform duration-micro-interaction" :class="openMega === 'aplikasi' ? 'rotate-180' : ''" aria-hidden="true">expand_more</span>
+            </button>
+            {{ nav_popover('aplikasi', [
+              ('/aplikasi', 'grid_view', 'Semua Aplikasi'),
+              ('/aplikasi/bnidirect-cash', 'account_balance', 'BNIdirect Cash'),
+              ('/aplikasi/bnidirect-bisnis', 'storefront', 'BNIdirect Bisnis'),
+              ('/aplikasi/bnidirect-ecosystem', 'hub', 'Ekosistem BNIdirect'),
+              ('/aplikasi/xpora', 'public', 'BNI Xpora'),
+              ('/aplikasi/gb-online', 'verified_user', 'GB Online'),
+              ('/aplikasi/cxo-dan-dashboard', 'analytics', 'CXO & Dashboard'),
+            ]) }}
+          </div>
+
+          <div class="relative">
+            <button type="button"
+                    @click="toggleMega('kabar')"
+                    :aria-expanded="openMega === 'kabar'"
+                    class="inline-flex items-center gap-gutter-xs font-label text-label-md whitespace-nowrap transition-colors duration-micro-interaction {{ 'text-primary-hover font-semibold' if active_nav == 'kabar' else 'text-on-surface-muted hover:text-primary-hover' }}">
+              <span>Kabar &amp; Status</span>
+              <span class="material-symbols-outlined text-label-lg transition-transform duration-micro-interaction" :class="openMega === 'kabar' ? 'rotate-180' : ''" aria-hidden="true">expand_more</span>
+            </button>
+            {{ nav_popover('kabar', [
+              ('/kabar', 'newspaper', 'Kabar & Edukasi'),
+              ('/status-layanan', 'monitoring', 'Status Layanan'),
+              ('/jadwal-pemeliharaan', 'calendar_month', 'Jadwal Pemeliharaan'),
+            ]) }}
+          </div>
+
+          <a href="/bantuan"
+             class="font-label text-label-md whitespace-nowrap transition-colors duration-micro-interaction {{ 'text-primary-hover font-semibold' if active_nav == 'bantuan' else 'text-on-surface-muted hover:text-primary-hover' }}">
+            Bantuan
+          </a>
+        </div>
+        {% endif %}
+
+        <!-- Right Actions (Auto-Switches by Auth & Mode) -->
+        <div class="flex items-center gap-gutter-xs shrink-0">
+          {% if workspace_mode %}
+          <div class="hidden xl:flex items-center gap-gutter-xs rounded-full bg-surface-subtle border border-border px-gutter-md py-1">
+            <span class="font-label text-label-md text-on-surface">{{ current_user.nama_lengkap or current_user.username }}</span>
+            <span class="text-[11px] font-semibold uppercase px-2 py-0.5 rounded-full {{ 'bg-ink text-on-ink' if current_user.role == 'Admin' else ('bg-primary text-on-ink' if current_user.role == 'PIC' else 'bg-surface border border-border text-charcoal') }}">
+              {{ current_user.role }}
+            </span>
+          </div>
+
+          <div class="inline-flex items-center rounded-full bg-canvas border border-border p-0.5 gap-0.5">
+            {% if can_sync %}
+            {{ reload_button(excel=true) }}
+            <span class="w-px h-4 bg-border" aria-hidden="true"></span>
+            {% endif %}
+            {{ reload_button() }}
+
+            <span class="w-px h-4 bg-border" aria-hidden="true"></span>
+
+            <a href="/"
+               hx-boost="false"
+               title="Lihat Portal Publik"
+               aria-label="Lihat Portal Publik"
+               class="w-8 h-8 rounded-full hover:bg-surface hover:text-primary-hover text-charcoal inline-flex items-center justify-center transition-colors duration-micro-interaction active:scale-95">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">public</span>
+            </a>
+          </div>
+
+          <form method="post" action="/logout" hx-boost="false" class="inline">
+            <button type="submit"
+                    aria-label="Keluar dari Workspace"
+                    title="Keluar"
+                    class="w-9 h-9 rounded-full bg-ink hover:bg-danger text-on-ink inline-flex items-center justify-center transition-colors duration-micro-interaction active:scale-95">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">logout</span>
+            </button>
+          </form>
+          {% else %}
+          <button type="button"
+                  @click="searchOpen = true; $nextTick(() => $refs.searchInput?.focus())"
+                  aria-label="Pencarian Cepat"
+                  class="inline-flex items-center gap-gutter-sm rounded-full bg-surface-subtle hover:bg-border/60 text-charcoal px-gutter-md py-gutter-xs border border-border transition-colors duration-micro-interaction">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">search</span>
+            <span class="font-label text-label-md">Cari...</span>
+            <kbd class="font-label text-[11px] font-semibold text-charcoal bg-surface px-1.5 py-0.5 rounded-sm border border-border">Ctrl K</kbd>
+          </button>
+
+          {% if current_user %}
+          <a href="/workspace"
+             hx-boost="false"
+             class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary hover:bg-primary-hover text-on-ink px-gutter-lg py-gutter-sm transition-colors duration-micro-interaction active:scale-95">
+            <span class="font-label text-label-lg">Buka Workspace</span>
+            <span class="text-[11px] font-semibold uppercase px-2 py-0.5 rounded-full bg-ink/25 text-on-ink">{{ current_user.role }}</span>
+          </a>
+          {% else %}
+          <a href="/login"
+             data-component-id="button-secondary"
+             class="inline-flex items-center justify-center rounded-full bg-ink hover:bg-charcoal text-on-ink px-gutter-lg py-gutter-sm transition-colors duration-micro-interaction active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink">
+            <span class="font-label text-label-lg">Login Tim</span>
+          </a>
+          {% endif %}
+          {% endif %}
+        </div>
+      </nav>
+    </header>
+
+    <!-- Mobile Compact Top Header (< 768px) -->
+    <header class="md:hidden sticky top-0 z-40 bg-surface/95 backdrop-blur border-b border-border px-gutter-md py-3 flex items-center justify-between">
+      <a href="{{ '/workspace' if workspace_mode else '/' }}" class="flex items-center gap-gutter-sm">
+        <div class="w-8 h-8 rounded-full bg-primary-hover text-on-ink flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">{{ 'hub' if workspace_mode else 'layers' }}</span>
+        </div>
+        <div class="flex flex-col">
+          <span class="font-title text-label-lg text-on-surface leading-tight">DCP Portal</span>
+          <span class="font-label text-[11px] text-slate leading-tight">{{ 'Workspace Operasional' if workspace_mode else 'Dept. IT DCP · Divisi IT APS' }}</span>
+        </div>
+      </a>
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button"
+                @click="searchOpen = true; $nextTick(() => $refs.searchInput?.focus())"
+                aria-label="Cari di Portal"
+                class="w-9 h-9 rounded-full bg-surface-subtle text-on-surface flex items-center justify-center active:scale-95 transition-transform">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">search</span>
+        </button>
+        <button type="button"
+                @click="mobileMenuOpen = true"
+                aria-label="Buka Menu"
+                class="w-9 h-9 rounded-full bg-surface-subtle text-on-surface flex items-center justify-center active:scale-95 transition-transform">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">menu</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Mobile Full-Screen Menu Drawer -->
+    <div x-show="mobileMenuOpen"
+         x-cloak
+         x-transition:enter="transition ease-out duration-component-transition"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         class="md:hidden fixed inset-0 z-50 bg-surface overflow-y-auto p-gutter-lg flex flex-col gap-gutter-lg">
+      <div class="flex items-center justify-between border-b border-border pb-gutter-md">
+        <span class="font-title text-title-md text-on-surface">Navigasi DCP Portal</span>
+        <button type="button" @click="mobileMenuOpen = false" aria-label="Tutup Menu" class="w-10 h-10 rounded-full bg-surface-subtle flex items-center justify-center">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="flex flex-col gap-gutter-md">
+        {% if workspace_mode %}
+        <div>
+          <p class="font-label text-label-sm uppercase text-primary-hover mb-gutter-xs">Overview &amp; Daily Work</p>
+          <div class="grid grid-cols-1 gap-gutter-xs">
+            <a href="/workspace" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface font-semibold">Workspace Overview</a>
+            <a href="/workspace/daily-work/annual-recap" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Annual Recap (Project/IR/MR/SR)</a>
+            <a href="/workspace/daily-work/activities" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Activity &amp; Deployment</a>
+            <a href="/workspace/daily-work/todo" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">To-Do List</a>
+            <a href="/workspace/daily-work/meetings" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">List Meeting</a>
+            <a href="/workspace/daily-work/tickets-sla" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">List Ticket &amp; SLA</a>
+          </div>
+        </div>
+        <div>
+          <p class="font-label text-label-sm uppercase text-primary-hover mb-gutter-xs">Requests &amp; System Health</p>
+          <div class="grid grid-cols-1 gap-gutter-xs">
+            <a href="/workspace/requests-releases/sr-ifm" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">SR IFM Pipeline</a>
+            <a href="/workspace/requests-releases/referensi-sr" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Referensi SR MR</a>
+            <a href="/workspace/requests-releases/ba-deployment" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">BA Deployment</a>
+            <a href="/workspace/system-health/uptime" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Maximize Uptime</a>
+            <a href="/workspace/system-health/capacity" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Capacity Planning</a>
+          </div>
+        </div>
+        <div>
+          <p class="font-label text-label-sm uppercase text-primary-hover mb-gutter-xs">Directory &amp; Lainnya</p>
+          <div class="grid grid-cols-1 gap-gutter-xs">
+            <a href="/workspace/directory-notes/aplikasi" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">List Aplikasi</a>
+            <a href="/workspace/directory-notes/handover" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Handover OTI</a>
+            <a href="/workspace/directory-notes/ofi" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">OFI Log</a>
+            {% if current_user and current_user.role == 'Admin' %}
+            <a href="/workspace/settings/users" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">User Management</a>
+            <a href="/workspace/settings/audit-log" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Audit Log</a>
+            {% endif %}
+          </div>
+        </div>
+        <div class="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-border">
+          <div class="grid grid-cols-2 items-center {{ 'rounded-2xl' if can_sync else 'rounded-full' }} border border-border bg-canvas p-1 gap-1">
+            {% if can_sync %}{{ reload_button(excel=true, mobile=true) }}{% endif %}
+            {{ reload_button(mobile=true) }}
+            <a href="/" hx-boost="false" @click="mobileMenuOpen=false"
+               class="{{ 'col-span-2' if can_sync else '' }} w-full inline-flex items-center justify-center gap-1.5 rounded-full hover:bg-surface text-charcoal hover:text-primary-hover px-3 py-2 font-label text-label-md transition-colors">
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">public</span>
+              <span>Portal Publik</span>
+            </a>
+          </div>
+          <form method="post" action="/logout" hx-boost="false">
+            <button type="submit" class="w-full inline-flex items-center justify-center rounded-full bg-ink text-on-ink px-gutter-lg py-3 font-label text-label-lg">
+              Keluar ({{ current_user.username }})
+            </button>
+          </form>
+        </div>
+        {% else %}
+        <div>
+          <p class="font-label text-label-sm uppercase text-primary-hover mb-gutter-xs">Tentang Kami</p>
+          <div class="grid grid-cols-1 gap-gutter-xs">
+            <a href="/tentang/profil-divisi" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Profil Divisi</a>
+            <a href="/tentang/peran-dan-tata-kelola" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Peran &amp; Tata Kelola ITIL</a>
+            <a href="/tentang/tim-dan-pic" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Tim &amp; Direktori PIC</a>
+          </div>
+        </div>
+        <div>
+          <p class="font-label text-label-sm uppercase text-primary-hover mb-gutter-xs">5 Pilar Layanan</p>
+          <div class="grid grid-cols-1 gap-gutter-xs">
+            <a href="/layanan/rilis-dan-pembaruan" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Rilis &amp; Pembaruan</a>
+            <a href="/layanan/keandalan-dan-uptime" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Keandalan &amp; Uptime</a>
+            <a href="/layanan/dukungan-operasional" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Dukungan Operasional SLA</a>
+            <a href="/layanan/kapasitas-infrastruktur" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Kapasitas &amp; Infrastruktur</a>
+            <a href="/layanan/tata-kelola-handover" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Tata Kelola &amp; Handover</a>
+          </div>
+        </div>
+        <div>
+          <p class="font-label text-label-sm uppercase text-primary-hover mb-gutter-xs">Kabar &amp; Bantuan</p>
+          <div class="grid grid-cols-1 gap-gutter-xs">
+            <a href="/kabar" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Kabar &amp; Edukasi</a>
+            <a href="/jadwal-pemeliharaan" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Jadwal Pemeliharaan</a>
+            <a href="/bantuan" @click="mobileMenuOpen=false" class="py-2 font-body text-body-md text-on-surface">Bantuan, FAQ &amp; Kontak</a>
+          </div>
+        </div>
+        {% if current_user %}
+        <a href="/workspace" hx-boost="false" @click="mobileMenuOpen=false" class="mt-2 inline-flex items-center justify-center rounded-full bg-primary text-on-ink px-gutter-lg py-3 font-label text-label-lg">
+          Buka Workspace ({{ current_user.role }})
+        </a>
+        {% else %}
+        <a href="/login" @click="mobileMenuOpen=false" class="mt-2 inline-flex items-center justify-center rounded-full bg-ink text-on-ink px-gutter-lg py-3 font-label text-label-lg">
+          Masuk Workspace Tim
+        </a>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    {% set workspace_toolbar_surface = 'items-stretch w-fit max-w-full shrink-0 self-start lg:self-auto bg-surface border border-border' %}
+    {% set workspace_toolbar = 'inline-flex overflow-hidden rounded-full ' ~ workspace_toolbar_surface %}
+    {% set workspace_toolbar_with_year = 'grid grid-cols-[minmax(0,1fr)_auto] sm:flex overflow-hidden rounded-xl sm:rounded-full ' ~ workspace_toolbar_surface %}
+    {% set workspace_toolbar_select = 'w-full rounded-none bg-transparent border-0 hover:bg-surface-subtle pl-8 pr-7 py-2 font-label text-label-md text-on-surface focus:ring-2 focus:ring-inset focus:ring-primary tabular-nums cursor-pointer' %}
+    {% set workspace_toolbar_export = 'inline-flex items-center justify-center gap-1.5 hover:bg-surface-subtle text-charcoal px-3 py-2 font-label text-label-md whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary' %}
+    {% set workspace_toolbar_primary = 'inline-flex items-center justify-center gap-1.5 bg-primary hover:bg-primary-hover text-on-ink px-4 py-2 font-label text-label-md whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink' %}
+
+    <!-- Main Page Content -->
+    <main class="flex-1">
+      {% block content %}{% endblock %}
+    </main>
+
+    {% if workspace_mode %}
+    <footer class="border-t border-border bg-surface py-gutter-md">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg flex flex-col sm:flex-row items-center justify-between gap-gutter-xs font-label text-label-md text-slate">
+        <span>DCP Portal · Workspace Operasional Internal Dept. IT DCP (78 Sheet)</span>
+        <span class="tabular-nums">Sesi Aktif: {{ current_user.nama_lengkap or current_user.username }} ({{ current_user.role }})</span>
+      </div>
+    </footer>
+    {% else %}
+    <!-- Corporate Footer (#111827 Deep Black) -->
+    <footer class="bg-ink text-on-ink border-t border-charcoal">
+      <div class="max-w-7xl mx-auto px-gutter-lg py-section">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-gutter-xl pb-gutter-xl border-b border-charcoal">
+          <!-- Brand Identity -->
+          <div class="lg:col-span-1 flex flex-col gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <div class="w-9 h-9 rounded-full bg-primary-hover text-on-ink flex items-center justify-center">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">layers</span>
+              </div>
+              <span class="font-title text-title-md text-on-ink">DCP Portal</span>
+            </div>
+            <p class="font-body text-label-md text-surface-subtle">
+              Departemen IT Delivery Channel, Payment &amp; Integration System (DCP) — Divisi IT Application Services BNI.
+            </p>
+            <p class="font-label text-label-md text-surface-subtle tabular-nums">
+              Jam Operasional: Senin–Jumat, 08:00–17:00 WIB (Siaga 24/7 untuk Insiden Kritis)
+            </p>
+          </div>
+
+          <!-- Sitemap 1: Tentang Kami -->
+          <div class="flex flex-col gap-gutter-sm">
+            <h3 class="font-title text-label-lg text-on-ink">Tentang Kami</h3>
+            <ul class="flex flex-col gap-gutter-xs font-body text-label-md text-surface-subtle">
+              <li><a href="/tentang/profil-divisi" class="hover:text-on-ink transition-colors">Profil Divisi</a></li>
+              <li><a href="/tentang/peran-dan-tata-kelola" class="hover:text-on-ink transition-colors">Peran &amp; Tata Kelola</a></li>
+              <li><a href="/tentang/tim-dan-pic" class="hover:text-on-ink transition-colors">Tim &amp; Direktori PIC</a></li>
+            </ul>
+          </div>
+
+          <!-- Sitemap 2: Layanan Kami -->
+          <div class="flex flex-col gap-gutter-sm">
+            <h3 class="font-title text-label-lg text-on-ink">Layanan Kami</h3>
+            <ul class="flex flex-col gap-gutter-xs font-body text-label-md text-surface-subtle">
+              <li><a href="/layanan/rilis-dan-pembaruan" class="hover:text-on-ink transition-colors">Rilis &amp; Pembaruan</a></li>
+              <li><a href="/layanan/keandalan-dan-uptime" class="hover:text-on-ink transition-colors">Keandalan &amp; Uptime</a></li>
+              <li><a href="/layanan/dukungan-operasional" class="hover:text-on-ink transition-colors">Dukungan Operasional</a></li>
+              <li><a href="/layanan/kapasitas-infrastruktur" class="hover:text-on-ink transition-colors">Kapasitas &amp; Infrastruktur</a></li>
+              <li><a href="/layanan/tata-kelola-handover" class="hover:text-on-ink transition-colors">Tata Kelola &amp; Handover</a></li>
+            </ul>
+          </div>
+
+          <!-- Sitemap 3: Katalog Aplikasi -->
+          <div class="flex flex-col gap-gutter-sm">
+            <h3 class="font-title text-label-lg text-on-ink">Katalog Aplikasi</h3>
+            <ul class="flex flex-col gap-gutter-xs font-body text-label-md text-surface-subtle">
+              <li><a href="/aplikasi/bnidirect-cash" class="hover:text-on-ink transition-colors">BNIdirect Cash</a></li>
+              <li><a href="/aplikasi/bnidirect-bisnis" class="hover:text-on-ink transition-colors">BNIdirect Bisnis</a></li>
+              <li><a href="/aplikasi/bnidirect-ecosystem" class="hover:text-on-ink transition-colors">Ekosistem BNIdirect</a></li>
+              <li><a href="/aplikasi/xpora" class="hover:text-on-ink transition-colors">BNI Xpora &amp; GB Online</a></li>
+              <li><a href="/aplikasi/cxo-dan-dashboard" class="hover:text-on-ink transition-colors">CXO &amp; Dashboard</a></li>
+            </ul>
+          </div>
+
+          <!-- Sitemap 4: Bantuan & Kontak -->
+          <div class="flex flex-col gap-gutter-sm">
+            <h3 class="font-title text-label-lg text-on-ink">Bantuan &amp; Kontak</h3>
+            <ul class="flex flex-col gap-gutter-xs font-body text-label-md text-surface-subtle">
+              <li><a href="/status-layanan" class="hover:text-on-ink transition-colors">Status Layanan</a></li>
+              <li><a href="/jadwal-pemeliharaan" class="hover:text-on-ink transition-colors">Jadwal Pemeliharaan</a></li>
+              <li><a href="/bantuan" class="hover:text-on-ink transition-colors">Bantuan, FAQ &amp; Kontak</a></li>
+              <li><a href="/login" class="text-primary hover:text-on-ink font-semibold transition-colors">Login Workspace Tim</a></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="pt-gutter-lg flex flex-col sm:flex-row items-center justify-between gap-gutter-sm font-label text-label-md text-surface-subtle">
+          <span>© 2026 Dept. IT Delivery Channel, Payment &amp; Integration System (DCP) — Divisi IT APS.</span>
+          <span>Portal Informasi Divisi &amp; Workspace Operasional</span>
+        </div>
+      </div>
+    </footer>
+    {% endif %}
+
+    <!-- Mobile Sticky Bottom Navigation Bar (< 768px — 4 Primary Tabs per DESIGN.md) -->
+    <nav aria-label="Navigasi Bawah Mobile"
+         class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur border-t border-border px-2 py-2 grid grid-cols-4 gap-1">
+      <a href="/" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg {{ 'text-primary' if active_nav == 'home' else 'text-slate' }}">
+        <span class="px-3 py-0.5 rounded-full {{ 'bg-primary-tint' if active_nav == 'home' else '' }}">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">home</span>
+        </span>
+        <span class="font-label text-[11px] font-semibold">Beranda</span>
+      </a>
+      <a href="/aplikasi" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg {{ 'text-primary' if active_nav == 'aplikasi' else 'text-slate' }}">
+        <span class="px-3 py-0.5 rounded-full {{ 'bg-primary-tint' if active_nav == 'aplikasi' else '' }}">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">apps</span>
+        </span>
+        <span class="font-label text-[11px] font-medium">Aplikasi</span>
+      </a>
+      <a href="/status-layanan" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg {{ 'text-primary' if active_nav == 'status' else 'text-slate' }}">
+        <span class="px-3 py-0.5 rounded-full {{ 'bg-primary-tint' if active_nav == 'status' else '' }}">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">monitoring</span>
+        </span>
+        <span class="font-label text-[11px] font-medium">Status</span>
+      </a>
+      <a href="{{ '/workspace' if current_user else '/login' }}" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg {{ 'text-primary' if active_nav == 'workspace' else 'text-slate' }}">
+        <span class="px-3 py-0.5 rounded-full {{ 'bg-primary-tint' if active_nav == 'workspace' else '' }}">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">work</span>
+        </span>
+        <span class="font-label text-[11px] font-medium">Workspace</span>
+      </a>
+    </nav>
+
+    <!-- Quick Search Modal (Ctrl K via HTMX) -->
+    <div x-show="searchOpen"
+         x-cloak
+         x-transition:enter="transition ease-out duration-component-transition"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         class="fixed inset-0 z-50 bg-ink/50 backdrop-blur-sm flex items-start justify-center pt-20 px-gutter-md">
+      <div @click.outside="searchOpen = false"
+           class="w-full max-w-2xl bg-surface rounded-xl border border-border shadow-2xl overflow-hidden">
+        <div class="p-gutter-md border-b border-border flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-slate" aria-hidden="true">search</span>
+          <input x-ref="searchInput"
+                 type="search"
+                 name="q"
+                 placeholder="Cari aplikasi, layanan ITIL, jadwal maintenance, atau PIC..."
+                 hx-get="/partials/search"
+                 hx-trigger="keyup changed delay:200ms, focus"
+                 hx-target="#quick-search-results"
+                 class="w-full border-0 focus:ring-0 font-body text-body-md text-on-surface placeholder:text-slate bg-transparent">
+          <button type="button" @click="searchOpen = false" class="text-label-sm font-label px-2 py-1 rounded bg-surface-subtle text-charcoal">ESC</button>
+        </div>
+        <div id="quick-search-results" class="max-h-96 overflow-y-auto p-gutter-md">
+          <p class="font-body text-label-md text-slate">Ketik kata kunci seperti <strong>BNIdirect</strong>, <strong>Xpora</strong>, <strong>SLA</strong>, atau <strong>Uptime</strong>.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  {% if is_public_portal|default(true) %}
+  <script>
+    function initPortalAOS() {
+      if (window.AOS) {
+        AOS.init({ duration: 500, easing: 'ease-out-cubic', once: true, offset: 40 });
+      }
+    }
+    document.addEventListener('DOMContentLoaded', initPortalAOS);
+    document.addEventListener('htmx:afterSettle', initPortalAOS);
+  </script>
+  {% endif %}
+  <script>
+    (function () {
+      let pending = 0;
+      let pillTimer = null;
+
+      function startLoader(label, immediate) {
+        pending += 1;
+        const bar = document.getElementById('dcp-top-loader');
+        const pill = document.getElementById('dcp-loading-pill');
+        const txt = document.getElementById('dcp-loading-text');
+        if (bar) bar.classList.add('is-active');
+        if (txt && label) txt.textContent = label;
+        clearTimeout(pillTimer);
+        if (immediate) {
+          if (pill) pill.classList.add('is-active');
+        } else {
+          pillTimer = setTimeout(function () {
+            if (pending > 0 && pill) pill.classList.add('is-active');
+          }, 220);
+        }
+      }
+      window.dcpStartLoader = startLoader;
+      window.dcpStopLoader = stopLoader;
+
+      function stopLoader(forceReset) {
+        pending = forceReset ? 0 : Math.max(0, pending - 1);
+        if (pending === 0) {
+          clearTimeout(pillTimer);
+          const bar = document.getElementById('dcp-top-loader');
+          const pill = document.getElementById('dcp-loading-pill');
+          if (bar) bar.classList.remove('is-active');
+          if (pill) pill.classList.remove('is-active');
+        }
+      }
+
+      document.addEventListener('htmx:beforeRequest', function (evt) {
+        const path = (evt.detail && evt.detail.pathInfo && evt.detail.pathInfo.requestPath) || '';
+        const verb = (evt.detail && evt.detail.requestConfig && evt.detail.requestConfig.verb) || 'get';
+        if (path.indexOf('/partials/search') !== -1) {
+          startLoader('Mencari...');
+        } else if (verb.toLowerCase() === 'post') {
+          startLoader('Menyimpan ke Google Sheets...');
+        } else if (path.indexOf('/workspace') !== -1) {
+          startLoader('Menarik data dari Google Sheets...');
+        } else {
+          startLoader('Memuat halaman...');
+        }
+      });
+
+      ['htmx:afterRequest', 'htmx:sendError', 'htmx:sendAbort'].forEach(function (evName) {
+        document.addEventListener(evName, function () {
+          stopLoader(false);
+        });
+      });
+
+      document.addEventListener('htmx:responseError', function (evt) {
+        const detail = evt.detail || {};
+        const request = detail.pathInfo && detail.pathInfo.requestPath || '';
+        if (!request.startsWith('/workspace')) return;
+        let message = 'Permintaan gagal. Periksa koneksi dan coba lagi.';
+        try {
+          const body = JSON.parse(detail.xhr.responseText);
+          if (typeof body.detail === 'string') message = body.detail;
+        } catch (_) {}
+        const prior = document.getElementById('workspace-request-error');
+        if (prior) prior.remove();
+        const alert = document.createElement('div');
+        alert.id = 'workspace-request-error';
+        alert.setAttribute('role', 'alert');
+        alert.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] w-[min(92vw,40rem)] rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-900 shadow-lg flex items-start gap-3';
+        const text = document.createElement('span');
+        text.className = 'flex-1';
+        text.textContent = message;
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.setAttribute('aria-label', 'Tutup pesan');
+        close.textContent = 'Tutup';
+        close.addEventListener('click', () => alert.remove());
+        alert.append(text, close);
+        document.body.appendChild(alert);
+      });
+
+      window.addEventListener('pageshow', function () { stopLoader(true); });
+      document.addEventListener('htmx:historyRestore', function () { stopLoader(true); });
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

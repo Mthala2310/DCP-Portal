@@ -1,0 +1,613 @@
+{% extends "base.html" %}
+
+{% block title %}List Ticket &amp; SLA BNIDirect — Workspace DCP Portal{% endblock %}
+
+{% block content %}
+<script id="tickets-sla-init" type="application/json">{{ {
+  "section": ts.section,
+  "year": ts.selected_year,
+  "status": ts.selected_status,
+  "pic": ts.selected_pic,
+  "q": ts.query,
+  "page": ts.page,
+  "today_iso": ts.today_iso,
+  "default_pic": current_user.nama_lengkap or current_user.username,
+  "pic_options": ts.pic_filter_options
+} | tojson }}</script>
+
+<div id="workspace-tickets-sla"
+     x-data="{
+       drawerOpen: false,
+       drawerMode: 'create',
+       drawerSection: 'ticket',
+       deleteOpen: false,
+       deleteSection: 'ticket',
+       deleteTarget: null,
+       isLoading: false,
+       section: 'ticket',
+       year: 'Semua',
+       status: 'Semua',
+       pic: 'Semua',
+       q: '',
+       page: 1,
+       todayIso: '',
+       defaultPic: '',
+       picOptions: ['Semua'],
+       ticketForm: {
+         item_id: '',
+         row_number: 0,
+         no_ticket: '',
+         tanggal_assign: '',
+         tanggal_closed: '',
+         nama_aktifitas: '',
+         layanan: '',
+         status: 'In Progress',
+         pic: '',
+         keterangan: ''
+       },
+       slaForm: {
+         item_id: '',
+         row_number: 0,
+         tanggal: '',
+         nama_aktifitas: '',
+         status: 'In Progress',
+         tanggal_done: '',
+         pic: '',
+         keterangan: ''
+       },
+       toastOpen: false,
+       toastMsg: '',
+       toastTimer: null,
+       init() {
+         try {
+           const cfg = JSON.parse(document.getElementById('tickets-sla-init').textContent);
+           this.section = cfg.section || 'ticket';
+           this.year = cfg.year || 'Semua';
+           this.status = cfg.status || 'Semua';
+           this.pic = cfg.pic || 'Semua';
+           this.q = cfg.q || '';
+           this.page = Number(cfg.page || 1);
+           this.todayIso = cfg.today_iso || '';
+           this.defaultPic = cfg.default_pic || '';
+           this.picOptions = cfg.pic_options || ['Semua'];
+         } catch (e) {}
+       },
+       syncMeta() {
+         try {
+           const el = document.getElementById('tickets-sla-options-payload');
+           if (!el) return;
+           const meta = JSON.parse(el.textContent);
+           if (meta.section) this.section = meta.section;
+           if (Array.isArray(meta.pic)) this.picOptions = meta.pic;
+           if (meta.page) this.page = Number(meta.page);
+         } catch (e) {}
+       },
+       refreshData(resetPage = true) {
+         if (resetPage) this.page = 1;
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('GET', '/workspace/partials/tickets-sla', {
+             target: '#tickets-sla-live-region',
+             swap: 'outerHTML',
+             values: {
+               section: this.section,
+               year: this.year,
+               status: this.status,
+               pic: this.pic,
+               q: this.q,
+               page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       switchSection(nextSec) {
+         if (this.section === nextSec) return;
+         this.section = nextSec;
+         this.pic = 'Semua';
+         this.refreshData(true);
+       },
+       selectStatus(nextSt) {
+         this.status = nextSt;
+         this.refreshData(true);
+       },
+       goToPage(nextPage) {
+         this.page = Math.max(1, Number(nextPage || 1));
+         this.refreshData(false);
+       },
+       toggleStatus(sec, rowNum, itemId, nextStatus) {
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('POST', '/workspace/daily-work/tickets-sla/status', {
+             target: '#tickets-sla-live-region',
+             swap: 'outerHTML',
+             values: {
+               section: sec,
+               row_number: rowNum || 0,
+               item_id: itemId || '',
+               status: nextStatus,
+               active_year: this.year,
+               active_status: this.status,
+               active_pic: this.pic,
+               active_q: this.q,
+               active_page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       hasActiveFilters() {
+         return this.year !== 'Semua' || this.status !== 'Semua' || this.pic !== 'Semua' || this.q !== '';
+       },
+       resetFilters() {
+         this.year = 'Semua';
+         this.status = 'Semua';
+         this.pic = 'Semua';
+         this.q = '';
+         this.refreshData(true);
+       },
+       openCreate() {
+         this.drawerMode = 'create';
+         this.drawerSection = this.section;
+         if (this.section === 'sla') {
+           this.slaForm = {
+             item_id: '',
+             row_number: 0,
+             tanggal: this.todayIso,
+             nama_aktifitas: '',
+             status: 'In Progress',
+             tanggal_done: '',
+             pic: this.defaultPic,
+             keterangan: ''
+           };
+         } else {
+           this.ticketForm = {
+             item_id: '',
+             row_number: 0,
+             no_ticket: '',
+             tanggal_assign: this.todayIso,
+             tanggal_closed: '',
+             nama_aktifitas: '',
+             layanan: '',
+             status: 'In Progress',
+             pic: this.defaultPic,
+             keterangan: ''
+           };
+         }
+         this.drawerOpen = true;
+       },
+       openEdit(sec, row) {
+         this.drawerMode = 'edit';
+         this.drawerSection = sec;
+         if (sec === 'sla') {
+           this.slaForm = {
+             item_id: row.id || '',
+             row_number: Number(row.row_number || 0),
+             tanggal: row.tanggal && row.tanggal !== '-' ? row.tanggal : this.todayIso,
+             nama_aktifitas: row.nama_aktifitas && row.nama_aktifitas !== '-' ? row.nama_aktifitas : '',
+             status: row.status || 'In Progress',
+             tanggal_done: (row.tanggal_done && /^\d{4}-\d{2}-\d{2}/.test(row.tanggal_done)) ? row.tanggal_done.slice(0, 10) : '',
+             pic: row.pic && row.pic !== '-' ? row.pic : this.defaultPic,
+             keterangan: row.keterangan && row.keterangan !== '-' ? row.keterangan : ''
+           };
+         } else {
+           this.ticketForm = {
+             item_id: row.id || '',
+             row_number: Number(row.row_number || 0),
+             no_ticket: row.no_ticket && row.no_ticket !== '-' ? row.no_ticket : '',
+             tanggal_assign: (row.tanggal_assign && /^\d{4}-\d{2}-\d{2}/.test(row.tanggal_assign)) ? row.tanggal_assign.slice(0, 10) : this.todayIso,
+             tanggal_closed: (row.tanggal_closed && /^\d{4}-\d{2}-\d{2}/.test(row.tanggal_closed)) ? row.tanggal_closed.slice(0, 10) : '',
+             nama_aktifitas: row.nama_aktifitas && row.nama_aktifitas !== '-' ? row.nama_aktifitas : '',
+             layanan: row.layanan && row.layanan !== '-' ? row.layanan : '',
+             status: row.status || 'In Progress',
+             pic: row.pic && row.pic !== '-' ? row.pic : this.defaultPic,
+             keterangan: row.keterangan && row.keterangan !== '-' ? row.keterangan : ''
+           };
+         }
+         this.drawerOpen = true;
+       },
+       onTicketStatusChange() {
+         if (this.ticketForm.status === 'Done') {
+           if (!this.ticketForm.tanggal_closed) this.ticketForm.tanggal_closed = this.todayIso;
+         } else {
+           this.ticketForm.tanggal_closed = '';
+         }
+       },
+       onSlaStatusChange() {
+         if (this.slaForm.status === 'Done') {
+           if (!this.slaForm.tanggal_done) this.slaForm.tanggal_done = this.todayIso;
+         } else {
+           this.slaForm.tanggal_done = '';
+         }
+       },
+       promptDelete(sec, row) {
+         this.deleteSection = sec;
+         this.deleteTarget = row;
+         this.deleteOpen = true;
+       },
+       exportHref() {
+         return '/workspace/daily-work/tickets-sla/export.xlsx'
+           + '?section=' + encodeURIComponent(this.section)
+           + '&year=' + encodeURIComponent(this.year)
+           + '&status=' + encodeURIComponent(this.status)
+           + '&pic=' + encodeURIComponent(this.pic)
+           + '&q=' + encodeURIComponent(this.q);
+       }
+     }"
+     @workspace-toast.window="toastMsg = ($event.detail && $event.detail.message) ? $event.detail.message : 'Perubahan tersimpan'; toastOpen = true; clearTimeout(toastTimer); toastTimer = setTimeout(() => toastOpen = false, 3000)"
+     @keydown.window.escape="drawerOpen = false; deleteOpen = false"
+     class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-section flex flex-col gap-gutter-lg">
+
+  <!-- 1. Clean Page Header + Compact Right Toolbar -->
+<header class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+    <div>
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-1 tabular-nums">
+        Daily Work · {{ ts.today_label }}
+      </span>
+      <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface">
+        List Ticket &amp; SLA BNIDirect
+      </h1>
+    </div>
+
+    <div role="group" aria-label="Filter dan aksi Ticket dan SLA"
+         class="{{ workspace_toolbar_with_year }}">
+      <div class="relative inline-flex items-center">
+        <span class="material-symbols-outlined text-label-lg text-primary-hover absolute left-2.5 pointer-events-none" aria-hidden="true">calendar_month</span>
+        <select x-model="year"
+                @change="refreshData(true)"
+                aria-label="Filter Tahun Ticket dan SLA"
+                class="{{ workspace_toolbar_select }}">
+          {% for y_opt in year_options %}
+          <option value="{{ y_opt }}" {% if y_opt == ts.selected_year %}selected{% endif %}>
+            {{ 'Semua Tahun' if y_opt == 'Semua' else 'Tahun ' ~ y_opt }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <a :href="exportHref()"
+         href="/workspace/daily-work/tickets-sla/export.xlsx?section={{ ts.section | urlencode }}&year={{ ts.selected_year | urlencode }}"
+         hx-boost="false"
+         title="Download Excel"
+         class="{{ workspace_toolbar_export }} border-l border-border">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
+        <span>Excel</span>
+      </a>
+
+      {% if can_edit %}
+      <button type="button"
+              @click="openCreate()"
+              class="{{ workspace_toolbar_primary }} col-span-2">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+        <span x-text="section === 'sla' ? 'Tambah SLA WTI' : 'Tambah Ticket'">Tambah Ticket</span>
+      </button>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- 2. Clean Dual-Section Switcher + IN PROGRESS/DONE Tabs + PIC/Search (Tanpa Section KPI Atas) -->
+  <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md">
+    <div class="flex flex-wrap items-center gap-gutter-md">
+      <!-- Top Switcher: List Ticket | SLA BNIDirect -->
+      <div role="tablist" aria-label="Pilih Sheet Ticket atau SLA" class="inline-flex items-center rounded-full bg-surface border border-border p-0.5">
+        {% for sec_key, sec_label in section_tabs %}
+        <button type="button"
+                role="tab"
+                data-sec="{{ sec_key }}"
+                :aria-selected="section === $el.dataset.sec"
+                @click="switchSection($el.dataset.sec)"
+                :class="section === $el.dataset.sec ? 'bg-primary text-on-ink shadow-sm' : 'text-charcoal hover:text-on-surface'"
+                class="px-4 py-1.5 rounded-full font-label text-label-md transition-colors">
+          {{ sec_label }}
+        </button>
+        {% endfor %}
+      </div>
+
+      <!-- Status Tabs: Semua | In Progress | Done -->
+      <div role="tablist" aria-label="Filter Status" class="flex flex-wrap items-center gap-1">
+        {% for st_opt in status_filters %}
+        <button type="button"
+                role="tab"
+                data-st="{{ st_opt }}"
+                :aria-selected="status === $el.dataset.st"
+                @click="selectStatus($el.dataset.st)"
+                :class="status === $el.dataset.st ? 'bg-ink text-on-ink' : 'text-charcoal hover:bg-surface hover:text-on-surface'"
+                class="px-3.5 py-1.5 rounded-full font-label text-label-md transition-colors">
+          {{ 'Semua' if st_opt == 'Semua' else st_opt }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <div class="relative w-full sm:w-64">
+        <span class="material-symbols-outlined text-label-lg text-slate absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+        <input type="search"
+               x-model="q"
+               @input.debounce.300ms="refreshData(true)"
+               @keydown.enter.prevent="refreshData(true)"
+               placeholder="Cari no ticket, aktifitas, PIC..."
+               class="w-full pl-9 pr-4 py-1.5 rounded-full border border-border bg-surface focus:border-primary focus:ring-primary/20 font-body text-label-md text-on-surface placeholder:text-slate">
+      </div>
+
+      <button type="button"
+              x-show="hasActiveFilters()"
+              x-cloak
+              @click="resetFilters()"
+              class="font-label text-label-md text-primary-hover hover:text-ink shrink-0 transition-colors">
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. HTMX Swappable Content + Loading Overlay -->
+  <div class="relative">
+    <div x-show="isLoading"
+         x-cloak
+         x-transition.opacity.duration.150ms
+         class="absolute inset-0 z-20 rounded-xl bg-canvas/70 backdrop-blur-[1px] flex items-start justify-center pt-14"
+         role="status"
+         aria-live="polite">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border shadow-md font-label text-label-md text-on-surface">
+        <span class="material-symbols-outlined text-label-lg text-primary animate-spin" aria-hidden="true">progress_activity</span>
+        <span>Menarik data Google Sheets...</span>
+      </div>
+    </div>
+    {% include "partials/workspace_tickets_sla_content.html" %}
+  </div>
+
+  {% if can_edit %}
+  <!-- Slide-Over Drawer: Tambah / Edit List Ticket atau SLA BNIDirect -->
+  <div x-show="drawerOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="tickets-sla-drawer-title">
+    <div @click="drawerOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+
+    <div x-show="drawerOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-lg max-h-[90vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover"
+                x-text="drawerSection === 'sla' ? 'Sheet SLA BNIDirect (WTI)' : 'Sheet List Ticket'"></span>
+          <h2 id="tickets-sla-drawer-title" class="font-title text-title-lg text-on-surface"
+              x-text="drawerMode === 'edit' ? (drawerSection === 'sla' ? 'Edit Item SLA WTI' : 'Edit Data Ticket') : (drawerSection === 'sla' ? 'Tambah Item SLA BNIDirect' : 'Tambah Ticket Baru')"></h2>
+        </div>
+        <button type="button" @click="drawerOpen = false" aria-label="Tutup form"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal transition-colors">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <!-- Form A: List Ticket -->
+      <form x-show="drawerSection === 'ticket'"
+            hx-post="/workspace/daily-work/tickets-sla/ticket"
+            hx-target="#tickets-sla-live-region"
+            hx-swap="outerHTML"
+            hx-indicator="#ts-ticket-spin"
+            hx-disabled-elt="find button[type='submit']"
+            @htmx:after-request="if($event.detail.successful){ drawerOpen = false; syncMeta(); }"
+            class="flex flex-col gap-gutter-md">
+        <input type="hidden" name="item_id" :value="ticketForm.item_id">
+        <input type="hidden" name="row_number" :value="ticketForm.row_number">
+        <input type="hidden" name="active_year" :value="year">
+        <input type="hidden" name="active_status" :value="status">
+        <input type="hidden" name="active_pic" :value="pic">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="tk-no" class="block font-label text-label-md text-on-surface mb-1">No Ticket</label>
+            <input id="tk-no" type="text" name="no_ticket" x-model="ticketForm.no_ticket" placeholder="INC00000475..."
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          </div>
+          <div>
+            <label for="tk-layanan" class="block font-label text-label-md text-on-surface mb-1">Layanan</label>
+            <input id="tk-layanan" type="text" name="layanan" list="ts-system-list" x-model="ticketForm.layanan" placeholder="BNIDirect_Transfer..."
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="tk-assign" class="block font-label text-label-md text-on-surface mb-1">Tanggal Assign</label>
+            <input id="tk-assign" type="date" name="tanggal_assign" x-model="ticketForm.tanggal_assign" required
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          </div>
+          <div>
+            <label for="tk-closed" class="block font-label text-label-md text-on-surface mb-1">Tanggal Closed</label>
+            <input id="tk-closed" type="date" name="tanggal_closed" x-model="ticketForm.tanggal_closed"
+                   :disabled="ticketForm.status !== 'Done'"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20 disabled:opacity-50">
+          </div>
+        </div>
+
+        <div>
+          <label for="tk-nama" class="block font-label text-label-md text-on-surface mb-1">Nama Aktifitas / Keluhan</label>
+          <textarea id="tk-nama" name="nama_aktifitas" rows="3" x-model="ticketForm.nama_aktifitas" required
+                    placeholder="Deskripsi kendala atau tindak lanjut tiket..."
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="tk-status" class="block font-label text-label-md text-on-surface mb-1">Status</label>
+            <select id="tk-status" name="status" x-model="ticketForm.status" @change="onTicketStatusChange()"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+              {% for st_opt in status_options %}
+              <option value="{{ st_opt }}">{{ st_opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="tk-pic" class="block font-label text-label-md text-on-surface mb-1">PIC</label>
+            <input id="tk-pic" type="text" name="pic" list="ts-pic-list" x-model="ticketForm.pic" placeholder="Nama PIC"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          </div>
+        </div>
+
+        <div>
+          <label for="tk-ket" class="block font-label text-label-md text-on-surface mb-1">Keterangan</label>
+          <textarea id="tk-ket" name="keterangan" rows="2" x-model="ticketForm.keterangan" placeholder="Catatan penanganan"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+          <button type="button" @click="drawerOpen = false"
+                  class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal transition-colors">Batal</button>
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md transition-colors shadow-sm disabled:opacity-60">
+            <span x-text="drawerMode === 'edit' ? 'Simpan Perubahan' : 'Simpan Ticket'">Simpan Ticket</span>
+            <span id="ts-ticket-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+          </button>
+        </div>
+      </form>
+
+      <!-- Form B: SLA BNIDirect -->
+      <form x-show="drawerSection === 'sla'"
+            hx-post="/workspace/daily-work/tickets-sla/sla"
+            hx-target="#tickets-sla-live-region"
+            hx-swap="outerHTML"
+            hx-indicator="#ts-sla-spin"
+            hx-disabled-elt="find button[type='submit']"
+            @htmx:after-request="if($event.detail.successful){ drawerOpen = false; syncMeta(); }"
+            class="flex flex-col gap-gutter-md">
+        <input type="hidden" name="item_id" :value="slaForm.item_id">
+        <input type="hidden" name="row_number" :value="slaForm.row_number">
+        <input type="hidden" name="active_year" :value="year">
+        <input type="hidden" name="active_status" :value="status">
+        <input type="hidden" name="active_pic" :value="pic">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="sla-tanggal" class="block font-label text-label-md text-on-surface mb-1">Tanggal</label>
+            <input id="sla-tanggal"
+                   :type="(!slaForm.tanggal || /^\d{4}-\d{2}-\d{2}/.test(slaForm.tanggal)) ? 'date' : 'text'"
+                   name="tanggal" x-model="slaForm.tanggal" required
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          </div>
+          <div>
+            <label for="sla-done" class="block font-label text-label-md text-on-surface mb-1">Tanggal Done</label>
+            <input id="sla-done" type="date" name="tanggal_done" x-model="slaForm.tanggal_done"
+                   :disabled="slaForm.status !== 'Done'"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20 disabled:opacity-50">
+          </div>
+        </div>
+
+        <div>
+          <label for="sla-nama" class="block font-label text-label-md text-on-surface mb-1">Nama Aktifitas SLA (WTI)</label>
+          <textarea id="sla-nama" name="nama_aktifitas" rows="3" x-model="slaForm.nama_aktifitas" required
+                    placeholder="Contoh: Fixing problem isu mobile token..."
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="sla-status" class="block font-label text-label-md text-on-surface mb-1">Status</label>
+            <select id="sla-status" name="status" x-model="slaForm.status" @change="onSlaStatusChange()"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+              {% for st_opt in status_options %}
+              <option value="{{ st_opt }}">{{ st_opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="sla-pic" class="block font-label text-label-md text-on-surface mb-1">PIC</label>
+            <input id="sla-pic" type="text" name="pic" list="ts-pic-list" x-model="slaForm.pic" placeholder="Nama PIC"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          </div>
+        </div>
+
+        <div>
+          <label for="sla-ket" class="block font-label text-label-md text-on-surface mb-1">Keterangan</label>
+          <textarea id="sla-ket" name="keterangan" rows="2" x-model="slaForm.keterangan" placeholder="Detail fixing atau hasil SLA"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+          <button type="button" @click="drawerOpen = false"
+                  class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal transition-colors">Batal</button>
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md transition-colors shadow-sm disabled:opacity-60">
+            <span x-text="drawerMode === 'edit' ? 'Simpan Perubahan' : 'Simpan SLA WTI'">Simpan SLA WTI</span>
+            <span id="ts-sla-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+          </button>
+        </div>
+      </form>
+
+      <datalist id="ts-system-list">
+        {% for sys_opt in system_options %}
+        <option value="{{ sys_opt }}"></option>
+        {% endfor %}
+      </datalist>
+      <datalist id="ts-pic-list">
+        {% for pic_opt in pic_options %}
+        <option value="{{ pic_opt }}"></option>
+        {% endfor %}
+      </datalist>
+    </div>
+  </div>
+
+  <!-- Konfirmasi Hapus Modal -->
+  <div x-show="deleteOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md"
+       role="dialog"
+       aria-modal="true">
+    <div @click="deleteOpen = false" class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full max-w-md bg-surface rounded-xl border border-border shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+      <div>
+        <span class="font-label text-label-sm uppercase text-danger">Konfirmasi Hapus</span>
+        <h3 class="font-title text-title-md text-on-surface mt-1">Hapus baris data ini?</h3>
+        <p class="font-body text-label-md text-slate mt-1"
+           x-text="deleteTarget ? (((deleteTarget.no_ticket && deleteTarget.no_ticket !== '-') ? deleteTarget.no_ticket + ' · ' : '') + (deleteTarget.nama_aktifitas || '')) : ''"></p>
+      </div>
+      <form hx-post="/workspace/daily-work/tickets-sla/delete"
+            hx-target="#tickets-sla-live-region"
+            hx-swap="outerHTML"
+            @htmx:after-request="if($event.detail.successful){ deleteOpen = false; syncMeta(); }"
+            class="flex items-center justify-end gap-gutter-sm">
+        <input type="hidden" name="section" :value="deleteSection">
+        <input type="hidden" name="row_number" :value="deleteTarget ? (deleteTarget.row_number || 0) : 0">
+        <input type="hidden" name="item_id" :value="deleteTarget ? (deleteTarget.id || '') : ''">
+        <input type="hidden" name="active_year" :value="year">
+        <input type="hidden" name="active_status" :value="status">
+        <input type="hidden" name="active_pic" :value="pic">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+        <button type="button" @click="deleteOpen = false"
+                class="px-4 py-1.5 rounded-full border border-border bg-canvas font-label text-label-md text-charcoal">Batal</button>
+        <button type="submit"
+                class="px-4 py-1.5 rounded-full bg-danger hover:bg-danger/90 text-on-ink font-label text-label-md">Hapus Baris</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Dark Pill Toast Notification -->
+  <div x-show="toastOpen"
+       x-cloak
+       x-transition.opacity.duration.200ms
+       class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-2.5 rounded-full bg-ink text-on-ink shadow-xl flex items-center gap-gutter-sm font-label text-label-md"
+       role="status"
+       aria-live="polite">
+    <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">check_circle</span>
+    <span x-text="toastMsg"></span>
+  </div>
+</div>
+{% endblock %}

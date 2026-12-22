@@ -1,0 +1,327 @@
+<div id="sr-ifm-live-region" class="flex flex-col gap-gutter-lg">
+  {% if sr.data_unavailable %}
+  <div role="status" class="rounded-xl bg-warning/10 border border-warning/30 px-4 py-3 text-sm text-charcoal">
+    <strong>Data Google Sheets belum tersedia.</strong> Periksa koneksi, lalu muat ulang data melalui navbar.
+  </div>
+  {% endif %}
+  <script id="sr-ifm-options-payload" type="application/json">{{ {
+    "tab": sr.tab,
+    "stage": sr.stage,
+    "rubrik": sr.rubrik_options,
+    "status": sr.status_options,
+    "aging": sr.aging_options,
+    "page": sr.page
+  } | tojson }}</script>
+
+  <!-- 4 Calm Auto-Calculated KPI Cards -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+    <div class="rounded-xl bg-surface border border-border px-gutter-lg py-gutter-md flex flex-col gap-1">
+      <span class="font-label text-label-sm uppercase text-slate">TRUE / FALSE</span>
+      <div class="font-display text-headline-md md:text-headline-lg text-on-surface tabular-nums">
+        <span class="text-primary">{{ sr.kpis.true_count }}</span> <span class="text-slate font-normal">/</span> {{ sr.kpis.false_count }}
+      </div>
+      <span class="font-body text-xs text-slate tabular-nums">
+        {{ sr.kpis.unique_change_ids }} Change ID unik · {{ sr.kpis.denom_rows }} baris
+      </span>
+    </div>
+
+    <div class="rounded-xl bg-surface border border-border px-gutter-lg py-gutter-md flex flex-col gap-1">
+      <span class="font-label text-label-sm uppercase text-slate">CLOSED / ASSIGNED / STAGED</span>
+      <div class="font-display text-headline-md md:text-headline-lg text-on-surface tabular-nums">
+        {{ sr.kpis.closed_count }} <span class="text-slate font-normal">/</span> {{ sr.kpis.assigned_count }} <span class="text-slate font-normal">/</span> {{ sr.kpis.staged_count }}
+      </div>
+      <span class="font-body text-xs text-slate tabular-nums">
+        Distribusi {{ sr.tab_label }}
+      </span>
+    </div>
+
+    <div class="rounded-xl bg-surface border border-border px-gutter-lg py-gutter-md flex flex-col gap-1">
+      <span class="font-label text-label-sm uppercase text-slate">% PENYELESAIAN (CLOSED)</span>
+      <div class="font-display text-headline-lg text-on-surface tabular-nums">
+        {{ sr.kpis.closed_pct }}<span class="text-title-md font-semibold text-success">%</span>
+      </div>
+      <span class="font-body text-xs text-slate tabular-nums">
+        {{ sr.kpis.closed_count }} dari {{ sr.kpis.denom_rows }} selesai
+      </span>
+    </div>
+
+    <div class="rounded-xl bg-surface border border-border px-gutter-lg py-gutter-md flex flex-col gap-1">
+      <span class="font-label text-label-sm uppercase text-slate">AGING &gt; 8 MINGGU</span>
+      <div class="font-display text-headline-lg {{ 'text-primary-hover' if sr.kpis.aging_gt8_count > 0 else 'text-on-surface' }} tabular-nums">
+        {{ sr.kpis.aging_gt8_count }}
+      </div>
+      <span class="font-body text-xs text-slate tabular-nums">
+        {% if sr.tab == 'count' %}{{ sr.total_rows }} PIC aktif{% else %}&lt; 2 Minggu: {{ sr.kpis.aging_lt2_count }} · Total {{ sr.kpis.total_rows }}{% endif %}
+      </span>
+    </div>
+  </div>
+
+  {% if sr.tab == 'count' %}
+  <!-- Count List SR (Rekap per PIC + Proporsi Horizontal Bar) -->
+  {% if sr.count_rows %}
+  <div class="hidden md:block bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
+    <div class="px-4 py-2.5 bg-canvas/70 border-b border-border flex items-center justify-between text-xs text-slate">
+      <span>Rekap Sheet <strong class="font-semibold text-on-surface">Count List SR</strong> · Read-Only Rumus Sheet</span>
+      <span class="tabular-nums">
+        {{ sr.total_rows }} PIC · Total Closed: <strong class="font-semibold text-success">{{ sr.count_summary.closed }}</strong> · Open: <strong class="font-semibold text-primary-hover">{{ sr.count_summary.open }}</strong>
+      </span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-border font-label text-label-sm uppercase text-slate">
+            <th class="py-3 px-3 w-12">No</th>
+            <th class="py-3 px-3 min-w-[220px]">PIC (C_Asignee L)</th>
+            <th class="py-3 px-3 text-right whitespace-nowrap">Closed</th>
+            <th class="py-3 px-3 text-right whitespace-nowrap">Open</th>
+            <th class="py-3 px-3 text-right whitespace-nowrap">Total</th>
+            <th class="py-3 px-3 min-w-[220px]">Proporsi Penyelesaian</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border font-body text-xs text-on-surface">
+          {% for row in sr.count_rows %}
+          <tr class="hover:bg-surface-subtle/50 transition-colors">
+            <td class="py-3 px-3 text-slate tabular-nums">{{ loop.index }}</td>
+            <td class="py-3 px-3 font-medium text-on-surface">{{ row.pic }}</td>
+            <td class="py-3 px-3 text-right font-semibold text-success tabular-nums">{{ row.closed }}</td>
+            <td class="py-3 px-3 text-right font-semibold text-primary-hover tabular-nums">{{ row.open }}</td>
+            <td class="py-3 px-3 text-right font-semibold text-on-surface tabular-nums">{{ row.total }}</td>
+            <td class="py-3 px-3">
+              <div class="flex items-center gap-2.5">
+                <div class="flex-1 h-2 rounded-full bg-surface-subtle overflow-hidden">
+                  <div class="h-full rounded-full bg-primary transition-all" style="width: {{ row.closed_pct }}%"></div>
+                </div>
+                <span class="font-label font-semibold text-charcoal tabular-nums w-12 text-right">{{ row.closed_pct }}%</span>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="md:hidden flex flex-col gap-gutter-sm">
+    {% for row in sr.count_rows %}
+    <article class="bg-surface border border-border rounded-xl p-gutter-md flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <span class="font-title text-label-md text-on-surface">#{{ loop.index }} · {{ row.pic }}</span>
+        <span class="font-label font-semibold text-charcoal tabular-nums">{{ row.closed_pct }}%</span>
+      </div>
+      <div class="h-2 rounded-full bg-surface-subtle overflow-hidden">
+        <div class="h-full rounded-full bg-primary" style="width: {{ row.closed_pct }}%"></div>
+      </div>
+      <div class="flex items-center gap-3 text-xs text-slate tabular-nums">
+        <span>Closed: <strong class="text-success">{{ row.closed }}</strong></span>
+        <span>Open: <strong class="text-primary-hover">{{ row.open }}</strong></span>
+        <span>Total: <strong class="text-on-surface">{{ row.total }}</strong></span>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="bg-surface border border-border rounded-xl p-gutter-2xl text-center flex flex-col items-center gap-gutter-sm">
+    <span class="material-symbols-outlined text-display-sm text-slate" aria-hidden="true">bar_chart</span>
+    <p class="font-title text-title-md text-on-surface">Tidak ada data rekap PIC ditemukan</p>
+  </div>
+  {% endif %}
+
+  {% elif sr['items'] %}
+  <!-- Desktop Table View (15 Field Code.gs readSrIfmSheet_ Dirangkum Rapi + Detail Inspector) -->
+  <div class="hidden md:block bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
+    <div class="px-4 py-2.5 bg-canvas/70 border-b border-border flex items-center justify-between text-xs text-slate">
+      <div class="flex items-center gap-2">
+        <span>{{ sr.tab_label }}</span>
+        {% if not sr.is_writable %}
+        <span class="px-2 py-0.5 rounded-full bg-surface border border-border text-[11px] font-label text-charcoal">Read-Only · Rumus Sheet</span>
+        {% endif %}
+      </div>
+      <span class="tabular-nums">
+        Menampilkan <strong class="font-semibold text-on-surface">{{ sr.page_offset + 1 }}–{{ sr.page_offset + (sr['items']|length) }}</strong> dari <strong class="font-semibold text-on-surface">{{ sr.total_rows }}</strong> baris
+      </span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-border font-label text-label-sm uppercase text-slate">
+            <th class="py-3 px-3 w-12">No</th>
+            {% if sr.supports_dedup %}
+            <th class="py-3 px-3 whitespace-nowrap">Dedup</th>
+            {% endif %}
+            <th class="py-3 px-3 whitespace-nowrap">Request / Change ID</th>
+            <th class="py-3 px-3 whitespace-nowrap">Rubrik &amp; Requester</th>
+            <th class="py-3 px-3 min-w-[230px]">Layanan &amp; TaskName</th>
+            <th class="py-3 px-3 whitespace-nowrap">Status &amp; Aging</th>
+            <th class="py-3 px-3 whitespace-nowrap">Assignee</th>
+            <th class="py-3 px-3 whitespace-nowrap">Activate Time</th>
+            {% if can_edit and sr.is_writable %}
+            <th class="py-3 px-3 whitespace-nowrap text-right">Aksi</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border font-body text-xs text-on-surface">
+          {% for item in sr['items'] %}
+          <tr data-row="{{ item | tojson | forceescape }}"
+              @click="openDetail(JSON.parse($el.dataset.row))"
+              class="hover:bg-surface-subtle/50 transition-colors align-top cursor-pointer">
+            <td class="py-3 px-3 text-slate tabular-nums whitespace-nowrap">{{ sr.page_offset + loop.index }}</td>
+            {% if sr.supports_dedup %}
+            <td class="py-3 px-3 whitespace-nowrap">
+              {% if item.dedup_flag == 'TRUE' %}
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-success/10 text-success font-label text-[11px] font-semibold">TRUE</span>
+              {% elif item.dedup_flag == 'FALSE' %}
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-subtle text-slate font-label text-[11px] font-semibold">FALSE</span>
+              {% else %}
+              <span class="text-slate">-</span>
+              {% endif %}
+            </td>
+            {% endif %}
+            <td class="py-3 px-3 whitespace-nowrap font-mono tabular-nums">
+              <div class="font-semibold text-on-surface">{{ item.request_id }}</div>
+              <div class="text-[11px] text-primary-hover">{{ item.change_id }}</div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="font-label font-semibold text-charcoal">{{ item.rubrik_divisi }}</div>
+              <div class="text-[11px] text-slate max-w-[160px] truncate">{{ item.requester }}</div>
+            </td>
+            <td class="py-3 px-3">
+              <div class="font-medium text-on-surface text-pretty line-clamp-2">{{ item.task_name }}</div>
+              <div class="text-[11px] text-slate line-clamp-1 mt-0.5">{{ item.layanan }}</div>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <div>
+                {% if item.status|lower == 'closed' %}
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-success/10 text-success font-label font-semibold">Closed</span>
+                {% elif item.status|lower == 'assigned' %}
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-primary-tint text-primary-hover font-label font-semibold">Assigned</span>
+                {% else %}
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-warning/15 text-warning font-label font-semibold">{{ item.status }}</span>
+                {% endif %}
+              </div>
+              {% if item.grouping_aging and item.grouping_aging != '-' %}
+              <div class="text-[11px] text-slate mt-0.5">{{ item.grouping_aging }}</div>
+              {% endif %}
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap text-charcoal">{{ item.c_asignee_l }}</td>
+            <td class="py-3 px-3 whitespace-nowrap tabular-nums text-slate">{{ item.activate_time or '-' }}</td>
+            {% if can_edit and sr.is_writable %}
+            <td class="py-3 px-3 whitespace-nowrap text-right" @click.stop>
+              <div class="inline-flex items-center justify-end gap-1">
+                <button type="button"
+                        data-row="{{ item | tojson | forceescape }}"
+                        @click.stop="openEdit(JSON.parse($el.dataset.row))"
+                        title="Edit SR IFM"
+                        aria-label="Edit SR IFM"
+                        class="w-7 h-7 rounded-full hover:bg-primary-tint text-charcoal hover:text-primary-hover inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+                </button>
+                <button type="button"
+                        data-row="{{ item | tojson | forceescape }}"
+                        @click.stop="promptDelete(JSON.parse($el.dataset.row))"
+                        title="Hapus SR IFM"
+                        aria-label="Hapus SR IFM"
+                        class="w-7 h-7 rounded-full hover:bg-danger/10 text-slate hover:text-danger inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>
+                </button>
+              </div>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if sr.total_pages > 1 %}
+    <div class="px-4 py-3 bg-canvas/50 border-t border-border flex items-center justify-between gap-gutter-sm text-xs">
+      <span class="font-label text-slate tabular-nums">
+        Hal <strong class="text-on-surface font-semibold">{{ sr.page }}</strong> / {{ sr.total_pages }} · {{ sr.total_rows }} baris
+      </span>
+      <div class="flex items-center gap-1.5">
+        <button type="button"
+                {% if sr.page <= 1 %}disabled{% else %}@click="goToPage({{ sr.page - 1 }})"{% endif %}
+                class="inline-flex items-center gap-0.5 rounded-full border border-border bg-surface hover:bg-surface-subtle px-3 py-1 font-label text-charcoal transition-colors disabled:opacity-40 disabled:pointer-events-none">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_left</span>
+          <span>Prev</span>
+        </button>
+        <button type="button"
+                {% if sr.page >= sr.total_pages %}disabled{% else %}@click="goToPage({{ sr.page + 1 }})"{% endif %}
+                class="inline-flex items-center gap-0.5 rounded-full border border-border bg-surface hover:bg-surface-subtle px-3 py-1 font-label text-charcoal transition-colors disabled:opacity-40 disabled:pointer-events-none">
+          <span>Next</span>
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_right</span>
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Mobile Vertical Stacked Cards (Zero Horizontal Overflow) -->
+  <div class="md:hidden flex flex-col gap-gutter-sm">
+    {% for item in sr['items'] %}
+    <article data-row="{{ item | tojson | forceescape }}"
+             @click="openDetail(JSON.parse($el.dataset.row))"
+             class="bg-surface border border-border rounded-xl p-gutter-md flex flex-col gap-2 cursor-pointer">
+      <div class="flex items-center justify-between gap-gutter-sm text-xs">
+        <span class="font-mono text-slate tabular-nums">
+          #{{ sr.page_offset + loop.index }} · {{ item.change_id }}
+        </span>
+        <div class="flex items-center gap-1.5">
+          {% if sr.supports_dedup and item.dedup_flag %}
+          <span class="px-2 py-0.5 rounded-full font-label text-[11px] font-semibold {{ 'bg-success/10 text-success' if item.dedup_flag == 'TRUE' else 'bg-surface-subtle text-slate' }}">{{ item.dedup_flag }}</span>
+          {% endif %}
+          <span class="px-2 py-0.5 rounded-full font-label font-semibold {{ 'bg-success/10 text-success' if item.status|lower == 'closed' else ('bg-primary-tint text-primary-hover' if item.status|lower == 'assigned' else 'bg-warning/15 text-warning') }}">{{ item.status }}</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-xs font-mono text-charcoal tabular-nums">{{ item.request_id }} · {{ item.rubrik_divisi }}</div>
+        <h3 class="font-title text-label-lg text-on-surface text-pretty">{{ item.task_name }}</h3>
+        <p class="font-body text-xs text-slate mt-0.5 line-clamp-2">{{ item.layanan }}</p>
+      </div>
+
+      <div class="pt-2 border-t border-border/70 flex items-center justify-between gap-gutter-sm text-xs" @click.stop>
+        <div class="text-charcoal truncate">
+          <span>{{ item.c_asignee_l }}</span>
+          {% if item.grouping_aging and item.grouping_aging != '-' %}
+          <span class="text-slate"> · {{ item.grouping_aging }}</span>
+          {% endif %}
+        </div>
+        {% if can_edit and sr.is_writable %}
+        <div class="inline-flex items-center gap-1 shrink-0">
+          <button type="button"
+                  data-row="{{ item | tojson | forceescape }}"
+                  @click.stop="openEdit(JSON.parse($el.dataset.row))"
+                  class="px-2.5 py-1 rounded-full bg-surface-subtle text-charcoal font-label font-medium">Edit</button>
+          <button type="button"
+                  data-row="{{ item | tojson | forceescape }}"
+                  @click.stop="promptDelete(JSON.parse($el.dataset.row))"
+                  class="px-2.5 py-1 rounded-full bg-danger/10 text-danger font-label font-medium">Hapus</button>
+        </div>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+
+    {% if sr.total_pages > 1 %}
+    <div class="flex items-center justify-between pt-2 text-xs">
+      <span class="font-label text-slate tabular-nums">Hal {{ sr.page }} / {{ sr.total_pages }} ({{ sr.total_rows }} baris)</span>
+      <div class="flex items-center gap-1.5">
+        <button type="button" {% if sr.page <= 1 %}disabled{% else %}@click="goToPage({{ sr.page - 1 }})"{% endif %}
+                class="rounded-full border border-border bg-surface px-3 py-1 font-label text-charcoal disabled:opacity-40">Prev</button>
+        <button type="button" {% if sr.page >= sr.total_pages %}disabled{% else %}@click="goToPage({{ sr.page + 1 }})"{% endif %}
+                class="rounded-full border border-border bg-surface px-3 py-1 font-label text-charcoal disabled:opacity-40">Next</button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="bg-surface border border-border rounded-xl p-gutter-2xl text-center flex flex-col items-center gap-gutter-sm">
+    <span class="material-symbols-outlined text-display-sm text-slate" aria-hidden="true">sync_alt</span>
+    <p class="font-title text-title-md text-on-surface">Tidak ada data {{ sr.tab_label }} ditemukan</p>
+    <p class="font-body text-label-md text-slate max-w-md">
+      Coba ubah tab pipeline, filter rubrik/status/aging, atau kata kunci pencarian.
+    </p>
+  </div>
+  {% endif %}
+</div>

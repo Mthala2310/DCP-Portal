@@ -1,0 +1,615 @@
+{% extends "base.html" %}
+
+{% block title %}SR IFM Pipeline — Workspace DCP Portal{% endblock %}
+
+{% block content %}
+<script id="sr-ifm-init" type="application/json">{{ {
+  "tab": sr.tab,
+  "stage": sr.stage,
+  "dedup": sr.selected_dedup,
+  "rubrik": sr.selected_rubrik,
+  "status": sr.selected_status,
+  "aging": sr.selected_aging,
+  "q": sr.query,
+  "page": sr.page,
+  "rubrik_options": sr.rubrik_options,
+  "status_options": sr.status_options,
+  "aging_options": sr.aging_options
+} | tojson }}</script>
+
+<div id="workspace-sr-ifm"
+     x-data="{
+       drawerOpen: false,
+       drawerMode: 'create',
+       detailOpen: false,
+       detailRow: null,
+       deleteOpen: false,
+       deleteTarget: null,
+       isLoading: false,
+       tab: 'data',
+       stage: 'non_prod',
+       dedup: 'Semua',
+       rubrik: 'Semua',
+       status: 'Semua',
+       aging: 'Semua',
+       q: '',
+       page: 1,
+       rubrikOptions: ['Semua'],
+       statusOptions: ['Semua'],
+       agingOptions: ['Semua'],
+       form: {
+         sheet_type: 'data',
+         row_number: 0,
+         request_id: '',
+         change_id: '',
+         rubrik_divisi: '',
+         divisi: '',
+         department: '',
+         requester: '',
+         layanan: '',
+         detailed_description: '',
+         task_name: '',
+         status: 'Staged',
+         c_asignee_l: '',
+         activate_time: '',
+         grouping_aging: '',
+         number_of_task: ''
+       },
+       toastOpen: false,
+       toastMsg: '',
+       toastTimer: null,
+       init() {
+         try {
+           const cfg = JSON.parse(document.getElementById('sr-ifm-init').textContent);
+           this.tab = cfg.tab || 'data';
+           this.stage = cfg.stage || 'non_prod';
+           this.dedup = cfg.dedup || 'Semua';
+           this.rubrik = cfg.rubrik || 'Semua';
+           this.status = cfg.status || 'Semua';
+           this.aging = cfg.aging || 'Semua';
+           this.q = cfg.q || '';
+           this.page = Number(cfg.page || 1);
+           this.rubrikOptions = cfg.rubrik_options || ['Semua'];
+           this.statusOptions = cfg.status_options || ['Semua'];
+           this.agingOptions = cfg.aging_options || ['Semua'];
+         } catch (e) {}
+       },
+       syncMeta() {
+         try {
+           const el = document.getElementById('sr-ifm-options-payload');
+           if (!el) return;
+           const meta = JSON.parse(el.textContent);
+           if (meta.tab) this.tab = meta.tab;
+           if (meta.stage) this.stage = meta.stage;
+           if (Array.isArray(meta.rubrik)) this.rubrikOptions = meta.rubrik;
+           if (Array.isArray(meta.status)) this.statusOptions = meta.status;
+           if (Array.isArray(meta.aging)) this.agingOptions = meta.aging;
+           if (meta.page) this.page = Number(meta.page);
+         } catch (e) {}
+       },
+       refreshSr(resetPage = true) {
+         if (resetPage) this.page = 1;
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('GET', '/workspace/partials/sr-ifm', {
+             target: '#sr-ifm-live-region',
+             swap: 'outerHTML',
+             values: {
+               tab: this.tab,
+               stage: this.stage,
+               dedup: this.dedup,
+               rubrik: this.rubrik,
+               status: this.status,
+               aging: this.aging,
+               q: this.q,
+               page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       selectTab(nextTab) {
+         if (this.tab === nextTab) return;
+         this.tab = nextTab;
+         this.dedup = 'Semua';
+         this.rubrik = 'Semua';
+         this.status = 'Semua';
+         this.aging = 'Semua';
+         this.refreshSr(true);
+       },
+       selectStage(nextStage) {
+         if (this.stage === nextStage) return;
+         this.stage = nextStage;
+         this.refreshSr(true);
+       },
+       goToPage(nextPage) {
+         this.page = Math.max(1, Number(nextPage || 1));
+         this.refreshSr(false);
+       },
+       hasActiveFilters() {
+         return this.dedup !== 'Semua' || this.rubrik !== 'Semua' || this.status !== 'Semua' || this.aging !== 'Semua' || this.q !== '';
+       },
+       resetFilters() {
+         this.dedup = 'Semua';
+         this.rubrik = 'Semua';
+         this.status = 'Semua';
+         this.aging = 'Semua';
+         this.q = '';
+         this.refreshSr(true);
+       },
+       openDetail(row) {
+         this.detailRow = row;
+         this.detailOpen = true;
+       },
+       openCreate() {
+         this.drawerMode = 'create';
+         this.form = {
+           sheet_type: this.tab === 'raw' ? 'raw' : 'data',
+           row_number: 0,
+           request_id: '',
+           change_id: '',
+           rubrik_divisi: '',
+           divisi: '',
+           department: '',
+           requester: '',
+           layanan: '',
+           detailed_description: '',
+           task_name: '',
+           status: 'Staged',
+           c_asignee_l: '',
+           activate_time: '',
+           grouping_aging: '',
+           number_of_task: '1'
+         };
+         this.drawerOpen = true;
+       },
+       openEdit(row) {
+         this.detailOpen = false;
+         this.drawerMode = 'edit';
+         this.form = {
+           sheet_type: (row.sheet_type === 'raw') ? 'raw' : 'data',
+           row_number: Number(row.row_number || 0),
+           request_id: row.request_id && row.request_id !== '-' ? row.request_id : '',
+           change_id: row.change_id && row.change_id !== '-' ? row.change_id : '',
+           rubrik_divisi: row.rubrik_divisi && row.rubrik_divisi !== '-' ? row.rubrik_divisi : '',
+           divisi: row.divisi && row.divisi !== '-' ? row.divisi : '',
+           department: row.department && row.department !== '-' ? row.department : '',
+           requester: row.requester && row.requester !== '-' ? row.requester : '',
+           layanan: row.layanan && row.layanan !== '-' ? row.layanan : '',
+           detailed_description: row.detailed_description || '',
+           task_name: row.task_name && row.task_name !== '-' ? row.task_name : '',
+           status: row.status && row.status !== '-' ? row.status : 'Staged',
+           c_asignee_l: row.c_asignee_l && row.c_asignee_l !== '-' ? row.c_asignee_l : '',
+           activate_time: row.activate_time || '',
+           grouping_aging: row.grouping_aging && row.grouping_aging !== '-' ? row.grouping_aging : '',
+           number_of_task: (row.number_of_task !== '' && row.number_of_task !== undefined) ? String(row.number_of_task) : ''
+         };
+         this.drawerOpen = true;
+       },
+       promptDelete(row) {
+         this.deleteTarget = row;
+         this.deleteOpen = true;
+       },
+       exportHref() {
+         return '/workspace/requests-releases/sr-ifm/export.xlsx'
+           + '?tab=' + encodeURIComponent(this.tab)
+           + '&stage=' + encodeURIComponent(this.stage)
+           + '&dedup=' + encodeURIComponent(this.dedup)
+           + '&rubrik=' + encodeURIComponent(this.rubrik)
+           + '&status=' + encodeURIComponent(this.status)
+           + '&aging=' + encodeURIComponent(this.aging)
+           + '&q=' + encodeURIComponent(this.q);
+       }
+     }"
+     @workspace-toast.window="toastMsg = ($event.detail && $event.detail.message) ? $event.detail.message : 'Perubahan SR IFM tersimpan'; toastOpen = true; clearTimeout(toastTimer); toastTimer = setTimeout(() => toastOpen = false, 3000)"
+     @keydown.window.escape="drawerOpen = false; detailOpen = false; deleteOpen = false"
+     class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-section flex flex-col gap-gutter-lg">
+
+  <!-- 1. Clean Page Header + Compact Right Toolbar -->
+<header class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+    <div>
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-1 tabular-nums">
+        Requests &amp; Releases · {{ sr.today_label }}
+      </span>
+      <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface">
+        SR IFM Pipeline
+      </h1>
+    </div>
+
+    <div role="group" aria-label="Aksi halaman" class="{{ workspace_toolbar }}">
+      <a :href="exportHref()"
+         href="/workspace/requests-releases/sr-ifm/export.xlsx?tab={{ sr.tab | urlencode }}&stage={{ sr.stage | urlencode }}"
+         hx-boost="false"
+         title="Download Excel"
+         class="{{ workspace_toolbar_export }}">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
+        <span>Excel</span>
+      </a>
+
+      {% if can_edit %}
+      <button type="button"
+              @click="openCreate()"
+              class="{{ workspace_toolbar_primary }}">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+        <span>Tambah SR</span>
+      </button>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- 2. Pipeline Sub-Tabs + Tahapan Switcher + Filter Toolbar (Tanpa KPI Section Atas) -->
+  <div class="flex flex-col gap-gutter-md">
+    <nav aria-label="Sub-Tab SR IFM Pipeline" role="tablist" class="flex flex-wrap items-center gap-1">
+      {% for t_key, t_label in sr_tabs %}
+      <button type="button"
+              role="tab"
+              data-tab="{{ t_key }}"
+              :aria-selected="tab === $el.dataset.tab"
+              @click="selectTab($el.dataset.tab)"
+              :class="tab === $el.dataset.tab ? 'bg-ink text-on-ink' : 'text-charcoal hover:bg-surface hover:text-on-surface'"
+              class="px-3.5 py-1.5 rounded-full font-label text-label-md transition-colors">
+        {{ t_label }}
+      </button>
+      {% endfor %}
+    </nav>
+
+    <!-- Switcher Khusus Tab Tahapan Task -->
+    <div x-show="tab === 'stages'" x-cloak class="flex flex-wrap items-center gap-1.5">
+      {% for stg_key, stg_label in stage_tabs %}
+      <button type="button"
+              data-stage="{{ stg_key }}"
+              @click="selectStage($el.dataset.stage)"
+              :class="stage === $el.dataset.stage ? 'bg-primary text-on-ink shadow-sm' : 'bg-surface border border-border text-charcoal hover:border-primary-hover'"
+              class="px-3.5 py-1 rounded-full font-label text-xs transition-colors">
+        {{ stg_label }}
+      </button>
+      {% endfor %}
+    </div>
+
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <div class="relative w-full sm:w-64">
+        <span class="material-symbols-outlined text-label-lg text-slate absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+        <input type="search"
+               x-model="q"
+               @input.debounce.300ms="refreshSr(true)"
+               @keydown.enter.prevent="refreshSr(true)"
+               :placeholder="tab === 'count' ? 'Cari nama PIC...' : 'Cari REQ/CRQ, task, layanan, PIC...'"
+               class="w-full pl-9 pr-4 py-1.5 rounded-full border border-border bg-surface focus:border-primary focus:ring-primary/20 font-body text-label-md text-on-surface placeholder:text-slate">
+      </div>
+
+      <template x-if="tab === 'data' || tab === 'assigned'">
+        <select x-model="dedup"
+                @change="refreshSr(true)"
+                aria-label="Filter Dedup Change ID"
+                class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer">
+          {% for d_opt in dedup_filters %}
+          <option value="{{ d_opt }}">{{ 'Semua Dedup' if d_opt == 'Semua' else 'Dedup: ' ~ d_opt }}</option>
+          {% endfor %}
+        </select>
+      </template>
+
+      <template x-if="tab !== 'count'">
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <select x-model="rubrik"
+                  @change="refreshSr(true)"
+                  aria-label="Filter Rubrik Divisi"
+                  class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[160px]">
+            <template x-for="opt in rubrikOptions" :key="opt">
+              <option :value="opt" x-text="opt === 'Semua' ? 'Semua Rubrik' : opt"></option>
+            </template>
+          </select>
+
+          <select x-model="status"
+                  @change="refreshSr(true)"
+                  aria-label="Filter Status Task"
+                  class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[160px]">
+            <template x-for="opt in statusOptions" :key="opt">
+              <option :value="opt" x-text="opt === 'Semua' ? 'Semua Status' : opt"></option>
+            </template>
+          </select>
+
+          <select x-model="aging"
+                  @change="refreshSr(true)"
+                  aria-label="Filter Grouping Aging"
+                  class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[165px]">
+            <template x-for="opt in agingOptions" :key="opt">
+              <option :value="opt" x-text="opt === 'Semua' ? 'Semua Aging' : opt"></option>
+            </template>
+          </select>
+        </div>
+      </template>
+
+      <button type="button"
+              x-show="hasActiveFilters()"
+              x-cloak
+              @click="resetFilters()"
+              class="font-label text-label-md text-primary-hover hover:text-ink shrink-0 transition-colors">
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. HTMX Swappable Content + Loading Overlay -->
+  <div class="relative">
+    <div x-show="isLoading"
+         x-cloak
+         x-transition.opacity.duration.150ms
+         class="absolute inset-0 z-20 rounded-xl bg-canvas/70 backdrop-blur-[1px] flex items-start justify-center pt-14"
+         role="status"
+         aria-live="polite">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border shadow-md font-label text-label-md text-on-surface">
+        <span class="material-symbols-outlined text-label-lg text-primary animate-spin" aria-hidden="true">progress_activity</span>
+        <span>Menarik data Google Sheets...</span>
+      </div>
+    </div>
+    {% include "partials/workspace_sr_ifm_content.html" %}
+  </div>
+
+  <!-- Detail Inspector Slide-Over Drawer (15 Kolom + Detailed Description Lengkap) -->
+  <div x-show="detailOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="sr-detail-title">
+    <div @click="detailOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div x-show="detailOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-2xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-mono text-xs text-primary-hover tabular-nums"
+                x-text="detailRow ? ((detailRow.request_id || '-') + ' · ' + (detailRow.change_id || '-')) : ''"></span>
+          <h2 id="sr-detail-title" class="font-title text-title-md text-on-surface mt-0.5"
+              x-text="detailRow ? detailRow.task_name : ''"></h2>
+        </div>
+        <button type="button" @click="detailOpen = false" aria-label="Tutup detail"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm rounded-xl bg-canvas border border-border p-3 text-xs">
+        <div><span class="font-label text-slate uppercase block">Status</span><span class="font-semibold text-on-surface" x-text="detailRow ? detailRow.status : '-'"></span></div>
+        <div><span class="font-label text-slate uppercase block">Grouping Aging</span><span class="text-on-surface" x-text="detailRow ? detailRow.grouping_aging : '-'"></span></div>
+        <div><span class="font-label text-slate uppercase block">C_Asignee L</span><span class="text-on-surface" x-text="detailRow ? detailRow.c_asignee_l : '-'"></span></div>
+        <div><span class="font-label text-slate uppercase block">Activate Time</span><span class="text-on-surface tabular-nums" x-text="(detailRow && detailRow.activate_time) ? detailRow.activate_time : '-'"></span></div>
+        <div><span class="font-label text-slate uppercase block">Rubrik / Requester</span><span class="text-on-surface" x-text="detailRow ? ((detailRow.rubrik_divisi || '-') + ' · ' + (detailRow.requester || '-')) : '-'"></span></div>
+        <div><span class="font-label text-slate uppercase block">Number of Task</span><span class="text-on-surface tabular-nums" x-text="(detailRow && detailRow.number_of_task !== '') ? detailRow.number_of_task : '-'"></span></div>
+        <div class="sm:col-span-2"><span class="font-label text-slate uppercase block">Divisi / Department</span><span class="text-on-surface" x-text="detailRow ? ((detailRow.divisi || '-') + ' / ' + (detailRow.department || '-')) : '-'"></span></div>
+        <div class="sm:col-span-2"><span class="font-label text-slate uppercase block">Layanan</span><span class="text-on-surface" x-text="detailRow ? detailRow.layanan : '-'"></span></div>
+      </div>
+
+      <div>
+        <span class="font-label text-xs text-slate uppercase block mb-1">Detailed Description</span>
+        <div class="rounded-xl bg-canvas border border-border p-4 text-xs font-body whitespace-pre-line text-on-surface leading-relaxed"
+             x-text="(detailRow && detailRow.detailed_description) ? detailRow.detailed_description : 'Tidak ada deskripsi detail.'"></div>
+      </div>
+
+      {% if can_edit %}
+      <div class="flex items-center justify-end gap-gutter-sm pt-2 border-t border-border"
+           x-show="detailRow && (detailRow.sheet_type === 'data' || detailRow.sheet_type === 'raw')">
+        <button type="button" @click="openEdit(detailRow)"
+                class="inline-flex items-center gap-1.5 rounded-full bg-primary hover:bg-primary-hover text-on-ink px-4 py-1.5 font-label text-label-md">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+          <span>Edit Baris Ini</span>
+        </button>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if can_edit %}
+  <!-- Slide-Over Drawer: Tambah / Edit Data SR IFM atau Raw data SR IFM -->
+  <div x-show="drawerOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="sr-drawer-title">
+    <div @click="drawerOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+
+    <div x-show="drawerOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-2xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover"
+                x-text="form.sheet_type === 'raw' ? 'Sheet Raw data SR IFM' : 'Sheet Data SR IFM'"></span>
+          <h2 id="sr-drawer-title" class="font-title text-title-lg text-on-surface"
+              x-text="drawerMode === 'edit' ? 'Perbarui Data SR IFM' : 'Tambah Data SR IFM'"></h2>
+        </div>
+        <button type="button" @click="drawerOpen = false" aria-label="Tutup form"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <form hx-post="/workspace/requests-releases/sr-ifm"
+            hx-target="#sr-ifm-live-region"
+            hx-swap="outerHTML"
+            hx-indicator="#sr-save-spin"
+            hx-disabled-elt="find button[type='submit']"
+            @htmx:after-request="if($event.detail.successful){ drawerOpen = false; syncMeta(); }"
+            class="flex flex-col gap-gutter-md">
+        <input type="hidden" name="row_number" :value="form.row_number">
+        <input type="hidden" name="active_tab" :value="tab">
+        <input type="hidden" name="active_stage" :value="stage">
+        <input type="hidden" name="active_dedup" :value="dedup">
+        <input type="hidden" name="active_rubrik" :value="rubrik">
+        <input type="hidden" name="active_status" :value="status">
+        <input type="hidden" name="active_aging" :value="aging">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+          <div>
+            <label for="sr-sheet-type" class="block font-label text-label-md text-on-surface mb-1">Sheet Target</label>
+            <select id="sr-sheet-type" name="sheet_type" x-model="form.sheet_type" :disabled="drawerMode === 'edit'"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface disabled:opacity-70">
+              <option value="data">Data SR IFM</option>
+              <option value="raw">Raw data SR IFM</option>
+            </select>
+            <template x-if="drawerMode === 'edit'">
+              <input type="hidden" name="sheet_type" :value="form.sheet_type">
+            </template>
+          </div>
+          <div>
+            <label for="sr-req-id" class="block font-label text-label-md text-on-surface mb-1">Request ID</label>
+            <input id="sr-req-id" type="text" name="request_id" x-model="form.request_id" placeholder="REQ0000..."
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-mono text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="sr-chg-id" class="block font-label text-label-md text-on-surface mb-1">Change ID</label>
+            <input id="sr-chg-id" type="text" name="change_id" x-model="form.change_id" placeholder="CRQ0000..."
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-mono text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+          <div>
+            <label for="sr-rubrik" class="block font-label text-label-md text-on-surface mb-1">Rubrik Divisi</label>
+            <input id="sr-rubrik" type="text" name="rubrik_divisi" x-model="form.rubrik_divisi" placeholder="WDC / WPP / STI"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="sr-divisi" class="block font-label text-label-md text-on-surface mb-1">Divisi</label>
+            <input id="sr-divisi" type="text" name="divisi" x-model="form.divisi"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="sr-dept" class="block font-label text-label-md text-on-surface mb-1">Department</label>
+            <input id="sr-dept" type="text" name="department" x-model="form.department"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="sr-requester" class="block font-label text-label-md text-on-surface mb-1">Requester</label>
+            <input id="sr-requester" type="text" name="requester" x-model="form.requester"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="sr-layanan" class="block font-label text-label-md text-on-surface mb-1">Layanan</label>
+            <input id="sr-layanan" type="text" name="layanan" x-model="form.layanan"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div>
+          <label for="sr-task" class="block font-label text-label-md text-on-surface mb-1">TaskName</label>
+          <input id="sr-task" type="text" name="task_name" x-model="form.task_name" placeholder="Contoh: Task-4 Perubahan Pada Production"
+                 class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+        </div>
+
+        <div>
+          <label for="sr-desc" class="block font-label text-label-md text-on-surface mb-1">Detailed Description</label>
+          <textarea id="sr-desc" name="detailed_description" rows="4" x-model="form.detailed_description"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-md">
+          <div>
+            <label for="sr-status" class="block font-label text-label-md text-on-surface mb-1">Status</label>
+            <input id="sr-status" type="text" name="status" x-model="form.status" placeholder="Staged / Assigned / Closed"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="sr-assignee" class="block font-label text-label-md text-on-surface mb-1">C_Asignee L</label>
+            <input id="sr-assignee" type="text" name="c_asignee_l" x-model="form.c_asignee_l" placeholder="L2 - NAMA"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="sr-aging" class="block font-label text-label-md text-on-surface mb-1">Grouping Aging</label>
+            <input id="sr-aging" type="text" name="grouping_aging" x-model="form.grouping_aging" placeholder="Not Started / Closed"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="sr-num-task" class="block font-label text-label-md text-on-surface mb-1">Number of Task</label>
+            <input id="sr-num-task" type="number" min="0" name="number_of_task" x-model="form.number_of_task"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface tabular-nums">
+          </div>
+        </div>
+
+        <div>
+          <label for="sr-act-time" class="block font-label text-label-md text-on-surface mb-1">Activate Time</label>
+          <input id="sr-act-time" type="text" name="activate_time" x-model="form.activate_time" placeholder="Contoh: 2026-08-04 13:15:00"
+                 class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+        </div>
+
+        <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+          <button type="button" @click="drawerOpen = false"
+                  class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal">Batal</button>
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md shadow-sm disabled:opacity-60">
+            <span x-text="drawerMode === 'edit' ? 'Simpan Perubahan' : 'Simpan ke Sheet'">Simpan ke Sheet</span>
+            <span id="sr-save-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Konfirmasi Hapus Modal -->
+  <div x-show="deleteOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md"
+       role="dialog"
+       aria-modal="true">
+    <div @click="deleteOpen = false" class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full max-w-md bg-surface rounded-xl border border-border shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+      <div>
+        <span class="font-label text-label-sm uppercase text-danger">Konfirmasi Hapus</span>
+        <h3 class="font-title text-title-md text-on-surface mt-1">Hapus baris SR IFM ini?</h3>
+        <p class="font-body text-label-md text-slate mt-1"
+           x-text="deleteTarget ? ((deleteTarget.request_id || '') + ' · ' + (deleteTarget.change_id || '') + ' · ' + (deleteTarget.task_name || '')) : ''"></p>
+      </div>
+      <form hx-post="/workspace/requests-releases/sr-ifm/delete"
+            hx-target="#sr-ifm-live-region"
+            hx-swap="outerHTML"
+            @htmx:after-request="if($event.detail.successful){ deleteOpen = false; syncMeta(); }"
+            class="flex items-center justify-end gap-gutter-sm">
+        <input type="hidden" name="sheet_type" :value="deleteTarget ? (deleteTarget.sheet_type || 'data') : 'data'">
+        <input type="hidden" name="row_number" :value="deleteTarget ? (deleteTarget.row_number || 0) : 0">
+        <input type="hidden" name="active_tab" :value="tab">
+        <input type="hidden" name="active_stage" :value="stage">
+        <input type="hidden" name="active_dedup" :value="dedup">
+        <input type="hidden" name="active_rubrik" :value="rubrik">
+        <input type="hidden" name="active_status" :value="status">
+        <input type="hidden" name="active_aging" :value="aging">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+        <button type="button" @click="deleteOpen = false"
+                class="px-4 py-1.5 rounded-full border border-border bg-canvas font-label text-label-md text-charcoal">Batal</button>
+        <button type="submit"
+                class="px-4 py-1.5 rounded-full bg-danger hover:bg-danger/90 text-on-ink font-label text-label-md">Hapus Baris</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Dark Pill Toast Notification -->
+  <div x-show="toastOpen"
+       x-cloak
+       x-transition.opacity.duration.200ms
+       class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-2.5 rounded-full bg-ink text-on-ink shadow-xl flex items-center gap-gutter-sm font-label text-label-md"
+       role="status"
+       aria-live="polite">
+    <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">check_circle</span>
+    <span x-text="toastMsg"></span>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,512 @@
+{% macro existing_badge_cls(val) -%}
+  {%- set low = (val or '') | lower -%}
+  {%- if 'belum' in low or 'tdk' in low or 'tidak' in low -%}
+    bg-danger/10 text-danger
+  {%- elif 'manual' in low or 'draft' in low or 'proses' in low or 'progress' in low or 'terjadwal' in low -%}
+    bg-warning/15 text-warning
+  {%- elif low and low != '-' -%}
+    bg-success/10 text-success
+  {%- else -%}
+    bg-surface-subtle text-slate
+  {%- endif -%}
+{%- endmacro %}
+
+<div id="uptime-live-region" class="flex flex-col gap-gutter-md" x-init="syncMeta()">
+  {% if up.data_unavailable %}
+  <div role="status" class="rounded-xl bg-warning/10 border border-warning/30 px-4 py-3 text-sm text-charcoal">
+    <strong>Data Google Sheets belum tersedia.</strong> Periksa koneksi, lalu muat ulang data melalui navbar.
+  </div>
+  {% endif %}
+  <script id="uptime-meta-payload" type="application/json">{{ {
+    "active_tab": up.active_tab,
+    "is_catatan_tab": up.is_catatan_tab,
+    "active_kategori": up.active_kategori,
+    "categories": up.categories,
+    "subcats_by_cat": up.subcats_by_cat,
+    "active_subcats": up.active_subcats,
+    "app_options": up.app_options,
+    "pic_options": up.pic_options,
+    "existing_options": up.existing_options,
+    "page": up.notes_page
+  } | tojson }}</script>
+
+
+  {% if up.is_catatan_tab %}
+  <!-- FULL DEDICATED TAB: CATATAN UPTIME (Sheet "catatan uptime") -->
+  {% if up.notes %}
+  <div class="hidden md:block bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
+    <div class="px-4 py-2.5 bg-canvas/70 border-b border-border flex items-center justify-between text-xs text-slate">
+      <span>Sheet <strong class="font-semibold text-on-surface">catatan uptime</strong> · Referensi &amp; Panduan Operasional</span>
+      <span class="tabular-nums">
+        Menampilkan <strong class="font-semibold text-on-surface">{{ up.notes_start_index }}–{{ up.notes_end_index }}</strong> dari <strong class="font-semibold text-on-surface">{{ up.notes_filtered_count }}</strong> catatan
+      </span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-border font-label text-label-sm uppercase text-slate">
+            <th class="py-3 px-3 w-12">No</th>
+            <th class="py-3 px-3 whitespace-nowrap">Tanggal</th>
+            <th class="py-3 px-3 min-w-[220px]">Nama Catatan</th>
+            <th class="py-3 px-3 whitespace-nowrap">Link</th>
+            <th class="py-3 px-3 min-w-[320px]">Isi Catatan</th>
+            {% if can_edit %}
+            <th class="py-3 px-3 whitespace-nowrap text-right">Aksi</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border font-body text-xs text-on-surface">
+          {% for note in up.notes %}
+          <tr data-row="{{ note | tojson | forceescape }}"
+              @click="openNoteDetail(JSON.parse($el.dataset.row))"
+              class="hover:bg-surface-subtle/50 transition-colors align-top cursor-pointer">
+            <td class="py-3 px-3 text-slate tabular-nums whitespace-nowrap">{{ up.notes_start_index + loop.index0 }}</td>
+            <td class="py-3 px-3 whitespace-nowrap tabular-nums text-charcoal">{{ note.tanggal or '-' }}</td>
+            <td class="py-3 px-3 font-medium text-on-surface text-pretty max-w-xs">{{ note.nama_catatan or '-' }}</td>
+            <td class="py-3 px-3 max-w-[200px]" @click.stop>
+              {% if note.link_url %}
+              <a href="{{ note.link_url }}"
+                 target="_blank"
+                 rel="noopener noreferrer"
+                 title="{{ note.link or note.link_url }}"
+                 class="inline-flex items-center gap-1 text-primary-hover hover:underline font-medium max-w-[190px]">
+                <span class="truncate">{{ note.link or 'Buka Tautan' }}</span>
+                <span class="material-symbols-outlined text-label-md shrink-0" aria-hidden="true">open_in_new</span>
+              </a>
+              {% else %}
+              <span class="text-slate block truncate" title="{{ note.link or '-' }}">{{ note.link or '-' }}</span>
+              {% endif %}
+            </td>
+            <td class="py-3 px-3 text-charcoal max-w-lg">
+              <div class="whitespace-pre-line line-clamp-3 text-pretty">{{ note.isi_catatan or '-' }}</div>
+            </td>
+            {% if can_edit %}
+            <td class="py-3 px-3 whitespace-nowrap text-right" @click.stop>
+              <div class="inline-flex items-center justify-end gap-1">
+                <button type="button"
+                        data-row="{{ note | tojson | forceescape }}"
+                        @click.stop="openEditNote(JSON.parse($el.dataset.row))"
+                        title="Edit catatan"
+                        aria-label="Edit catatan"
+                        class="w-7 h-7 rounded-full hover:bg-primary-tint text-charcoal hover:text-primary-hover inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+                </button>
+                <button type="button"
+                        data-row="{{ note | tojson | forceescape }}"
+                        @click.stop="promptDeleteNote(JSON.parse($el.dataset.row))"
+                        title="Hapus catatan"
+                        aria-label="Hapus catatan"
+                        class="w-7 h-7 rounded-full hover:bg-danger/10 text-slate hover:text-danger inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>
+                </button>
+              </div>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if up.notes_total_pages > 1 %}
+    <div class="px-4 py-3 bg-canvas/50 border-t border-border flex items-center justify-between gap-gutter-sm text-xs">
+      <span class="font-label text-slate tabular-nums">
+        Hal <strong class="text-on-surface font-semibold">{{ up.notes_page }}</strong> / {{ up.notes_total_pages }} · {{ up.notes_filtered_count }} catatan
+      </span>
+      <div class="flex items-center gap-1.5">
+        <button type="button"
+                {% if not up.notes_has_prev %}disabled{% else %}@click="goToNotePage({{ up.notes_page - 1 }})"{% endif %}
+                class="inline-flex items-center gap-0.5 rounded-full border border-border bg-surface hover:bg-surface-subtle px-3 py-1 font-label text-charcoal transition-colors disabled:opacity-40 disabled:pointer-events-none">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_left</span>
+          <span>Prev</span>
+        </button>
+        <button type="button"
+                {% if not up.notes_has_next %}disabled{% else %}@click="goToNotePage({{ up.notes_page + 1 }})"{% endif %}
+                class="inline-flex items-center gap-0.5 rounded-full border border-border bg-surface hover:bg-surface-subtle px-3 py-1 font-label text-charcoal transition-colors disabled:opacity-40 disabled:pointer-events-none">
+          <span>Next</span>
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_right</span>
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Mobile Stacked Cards (Catatan Uptime) -->
+  <div class="md:hidden flex flex-col gap-gutter-sm">
+    {% for note in up.notes %}
+    <article data-row="{{ note | tojson | forceescape }}"
+             @click="openNoteDetail(JSON.parse($el.dataset.row))"
+             class="bg-surface border border-border rounded-xl p-gutter-md flex flex-col gap-2 cursor-pointer">
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <span class="font-label text-slate tabular-nums">#{{ up.notes_start_index + loop.index0 }} · {{ note.tanggal or '-' }}</span>
+      </div>
+      <h3 class="font-title text-label-lg text-on-surface text-pretty">{{ note.nama_catatan or '-' }}</h3>
+      {% if note.link_url %}
+      <div @click.stop>
+        <a href="{{ note.link_url }}" target="_blank" rel="noopener noreferrer"
+           class="inline-flex items-center gap-1 text-xs text-primary-hover hover:underline font-medium max-w-full">
+          <span class="material-symbols-outlined text-label-md shrink-0" aria-hidden="true">link</span>
+          <span class="truncate">{{ note.link or 'Buka Tautan' }}</span>
+          <span class="material-symbols-outlined text-label-md shrink-0" aria-hidden="true">open_in_new</span>
+        </a>
+      </div>
+      {% endif %}
+      <p class="font-body text-xs text-charcoal whitespace-pre-line line-clamp-3">{{ note.isi_catatan or '-' }}</p>
+      {% if can_edit %}
+      <div class="pt-2 border-t border-border/70 flex items-center justify-end gap-1 text-xs" @click.stop>
+        <button type="button" data-row="{{ note | tojson | forceescape }}" @click.stop="openEditNote(JSON.parse($el.dataset.row))"
+                class="px-2.5 py-1 rounded-full bg-surface-subtle text-charcoal font-label font-medium">Edit</button>
+        <button type="button" data-row="{{ note | tojson | forceescape }}" @click.stop="promptDeleteNote(JSON.parse($el.dataset.row))"
+                class="px-2.5 py-1 rounded-full bg-danger/10 text-danger font-label font-medium">Hapus</button>
+      </div>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="bg-surface border border-border rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+    <span class="material-symbols-outlined text-headline-lg text-slate" aria-hidden="true">sticky_note_2</span>
+    <p class="font-title text-title-md text-on-surface">Belum ada catatan uptime ditemukan</p>
+    <p class="font-body text-label-md text-slate max-w-md">
+      {% if up.filters.q %}
+        Coba ubah kata kunci pencarian di atas.
+      {% else %}
+        Tambahkan catatan panduan atau rujukan uptime baru untuk tim Dept. IT DCP.
+      {% endif %}
+    </p>
+  </div>
+  {% endif %}
+
+  {% else %}
+  <!-- ACTIVE KATEGORI TAB: 2-Column Layout (8 Cols Sub-Kategori Accordions + 4 Cols Catatan Terstruktur Sidebar) -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+    <!-- Left Column (8 cols): Sub-Kategori Accordions (Tanpa Summary Badge Pill) -->
+    <div class="lg:col-span-8 flex flex-col gap-gutter-md min-w-0">
+      {% if up.sub_groups %}
+      {% for grp in up.sub_groups %}
+      <section data-subkey="{{ grp.sub_kategori }}" class="bg-surface border border-border rounded-xl shadow-sm">
+        <!-- Accordion Sub-Kategori Header Bar (Ringkas: Menu Aksi + Chevron) -->
+        <div class="px-4 sm:px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md hover:bg-canvas/50 transition-colors cursor-pointer rounded-xl"
+             @click="toggleSub($el.closest('section').dataset.subkey)">
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <span class="font-label text-[11px] uppercase text-primary-hover">
+              Sub-Kategori {{ grp.index }} · {{ grp.kategori }}
+            </span>
+            <h2 class="font-display text-title-md text-on-surface truncate">{{ grp.sub_kategori }}</h2>
+          </div>
+
+          <div class="flex items-center gap-1 shrink-0" @click.stop>
+            {% if can_edit %}
+            <div class="relative" x-data="{ menuOpen: false }" @click.outside="menuOpen = false">
+              <button type="button"
+                      @click.stop="menuOpen = !menuOpen"
+                      :aria-expanded="menuOpen"
+                      title="Kelola sub-kategori &amp; tambah data"
+                      aria-label="Kelola {{ grp.sub_kategori }}"
+                      class="w-8 h-8 rounded-full hover:bg-surface-subtle text-slate hover:text-on-surface inline-flex items-center justify-center transition-colors">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">more_vert</span>
+              </button>
+
+              <div x-show="menuOpen"
+                   x-cloak
+                   x-transition.opacity.duration.150ms
+                   class="absolute right-0 top-full mt-1.5 w-48 bg-surface rounded-xl shadow-xl border border-border p-1.5 z-30 flex flex-col gap-0.5">
+                <button type="button"
+                        data-kat="{{ grp.kategori }}"
+                        data-sub="{{ grp.sub_kategori }}"
+                        @click.stop="menuOpen = false; openCreateForSubCat($el.dataset.kat, $el.dataset.sub)"
+                        class="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-lg font-label text-xs font-medium text-on-surface hover:bg-primary-tint hover:text-primary-hover transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">add_circle_outline</span>
+                  <span>Tambah Data</span>
+                </button>
+                <button type="button"
+                        data-kat="{{ grp.kategori }}"
+                        data-sub="{{ grp.sub_kategori }}"
+                        @click.stop="menuOpen = false; openRenameSubCat($el.dataset.kat, $el.dataset.sub)"
+                        class="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-lg font-label text-xs font-medium text-on-surface hover:bg-surface-subtle transition-colors">
+                  <span class="material-symbols-outlined text-label-lg text-charcoal" aria-hidden="true">edit</span>
+                  <span>Edit Sub Kategori</span>
+                </button>
+                <div class="my-1 border-t border-border"></div>
+                <button type="button"
+                        data-kat="{{ grp.kategori }}"
+                        data-sub="{{ grp.sub_kategori }}"
+                        data-count="{{ grp.total_count }}"
+                        @click.stop="menuOpen = false; promptDeleteSubCat($el.dataset.kat, $el.dataset.sub, Number($el.dataset.count || 0))"
+                        class="w-full text-left flex items-center gap-2 px-2.5 py-2 rounded-lg font-label text-xs font-medium text-danger hover:bg-danger/10 transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>
+                  <span>Hapus Sub Kategori</span>
+                </button>
+              </div>
+            </div>
+            {% endif %}
+
+            <button type="button"
+                    @click.stop="toggleSub($el.closest('section').dataset.subkey)"
+                    aria-label="Buka/tutup sub-kategori {{ grp.sub_kategori }}"
+                    class="w-8 h-8 rounded-full hover:bg-surface-subtle text-charcoal inline-flex items-center justify-center transition-colors">
+              <span class="material-symbols-outlined text-title-md transition-transform"
+                    :class="isSubOpen($el.closest('section').dataset.subkey) ? 'rotate-180' : ''"
+                    aria-hidden="true">expand_more</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Accordion Content -->
+        <div x-show="isSubOpen($el.closest('section').dataset.subkey)" class="border-t border-border overflow-hidden rounded-b-xl">
+          {% if grp["items"] %}
+          <!-- Desktop Table -->
+          <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-border font-label text-label-sm uppercase text-slate">
+                  <th class="py-3 px-3 w-12">No</th>
+                  <th class="py-3 px-3 whitespace-nowrap">Tanggal</th>
+                  <th class="py-3 px-3 whitespace-nowrap">Aplikasi</th>
+                  <th class="py-3 px-3 min-w-[180px]">Nama Aktifitas</th>
+                  <th class="py-3 px-3 whitespace-nowrap">PIC</th>
+                  <th class="py-3 px-3 whitespace-nowrap">Existing</th>
+                  <th class="py-3 px-3 min-w-[200px]">Target · Plan · Ket</th>
+                  <th class="py-3 px-3 whitespace-nowrap">Timeline</th>
+                  {% if can_edit %}
+                  <th class="py-3 px-3 whitespace-nowrap text-right">Aksi</th>
+                  {% endif %}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border font-body text-xs text-on-surface">
+                {% for item in grp["items"] %}
+                <tr data-row="{{ item | tojson | forceescape }}"
+                    @click="openDetail(JSON.parse($el.dataset.row))"
+                    class="hover:bg-surface-subtle/50 transition-colors align-top cursor-pointer">
+                  <td class="py-3 px-3 text-slate tabular-nums whitespace-nowrap">{{ item.no or loop.index }}</td>
+                  <td class="py-3 px-3 whitespace-nowrap tabular-nums text-charcoal">{{ item.tanggal or '-' }}</td>
+                  <td class="py-3 px-3 whitespace-nowrap font-label font-semibold text-on-surface">{{ item.aplikasi or '-' }}</td>
+                  <td class="py-3 px-3 font-medium text-on-surface text-pretty max-w-[230px]">
+                    <div class="line-clamp-2">{{ item.nama_aktifitas or '-' }}</div>
+                  </td>
+                  <td class="py-3 px-3 whitespace-nowrap text-charcoal">{{ item.pic or '-' }}</td>
+                  <td class="py-3 px-3 whitespace-nowrap">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-label font-semibold {{ existing_badge_cls(item.existing) }}">
+                      {{ item.existing or '-' }}
+                    </span>
+                  </td>
+                  <td class="py-3 px-3 text-xs">
+                    {% if item.target %}
+                    <div class="font-medium text-on-surface">Target: {{ item.target }}</div>
+                    {% endif %}
+                    {% if item.plan %}
+                    <div class="text-charcoal">Plan: {{ item.plan }}</div>
+                    {% endif %}
+                    {% if item.keterangan %}
+                    <div class="text-slate line-clamp-2 mt-0.5">{{ item.keterangan }}</div>
+                    {% endif %}
+                    {% if not item.target and not item.plan and not item.keterangan %}
+                    <span class="text-slate">-</span>
+                    {% endif %}
+                  </td>
+                  <td class="py-3 px-3 whitespace-nowrap" @click.stop>
+                    <button type="button"
+                            data-row="{{ item | tojson | forceescape }}"
+                            @click.stop="openDetail(JSON.parse($el.dataset.row))"
+                            class="inline-flex items-center gap-1 rounded-full bg-canvas border border-border hover:bg-primary-tint hover:text-primary-hover px-2.5 py-1 font-label text-xs text-charcoal transition-colors">
+                      <span class="truncate max-w-[120px]">
+                        {% if item.progress_7_april and item.progress_7_april != '-' %}
+                          7 Apr: {{ item.progress_7_april }}
+                        {% elif item.w4_maret and item.w4_maret != '-' %}
+                          W4: {{ item.w4_maret }}
+                        {% else %}
+                          Timeline
+                        {% endif %}
+                      </span>
+                      <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_right</span>
+                    </button>
+                  </td>
+                  {% if can_edit %}
+                  <td class="py-3 px-3 whitespace-nowrap text-right" @click.stop>
+                    <div class="inline-flex items-center justify-end gap-1">
+                      <button type="button"
+                              data-row="{{ item | tojson | forceescape }}"
+                              @click.stop="openEdit(JSON.parse($el.dataset.row))"
+                              title="Edit item uptime"
+                              aria-label="Edit item uptime"
+                              class="w-7 h-7 rounded-full hover:bg-primary-tint text-charcoal hover:text-primary-hover inline-flex items-center justify-center transition-colors">
+                        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+                      </button>
+                      <button type="button"
+                              data-row="{{ item | tojson | forceescape }}"
+                              @click.stop="promptDelete(JSON.parse($el.dataset.row))"
+                              title="Hapus item uptime"
+                              aria-label="Hapus item uptime"
+                              class="w-7 h-7 rounded-full hover:bg-danger/10 text-slate hover:text-danger inline-flex items-center justify-center transition-colors">
+                        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>
+                      </button>
+                    </div>
+                  </td>
+                  {% endif %}
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Mobile Stacked Cards -->
+          <div class="md:hidden divide-y divide-border">
+            {% for item in grp["items"] %}
+            <article data-row="{{ item | tojson | forceescape }}"
+                     @click="openDetail(JSON.parse($el.dataset.row))"
+                     class="p-gutter-md flex flex-col gap-2 cursor-pointer">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-label text-slate tabular-nums">#{{ item.no or loop.index }} · {{ item.tanggal or '-' }}</span>
+                <span class="px-2 py-0.5 rounded-full font-label font-semibold {{ existing_badge_cls(item.existing) }}">{{ item.existing or '-' }}</span>
+              </div>
+              <div>
+                <div class="font-label text-xs font-semibold text-primary-hover">{{ item.aplikasi or '-' }}</div>
+                <h3 class="font-title text-label-lg text-on-surface text-pretty">{{ item.nama_aktifitas or '-' }}</h3>
+                {% if item.plan or item.target %}
+                <p class="font-body text-xs text-charcoal mt-0.5">
+                  {% if item.target %}Target: {{ item.target }}{% endif %}
+                  {% if item.target and item.plan %} · {% endif %}
+                  {% if item.plan %}Plan: {{ item.plan }}{% endif %}
+                </p>
+                {% endif %}
+              </div>
+              <div class="pt-2 border-t border-border/70 flex items-center justify-between gap-2 text-xs" @click.stop>
+                <span class="text-slate truncate">{{ item.pic or '-' }}{% if item.progress_7_april %} · {{ item.progress_7_april }}{% endif %}</span>
+                {% if can_edit %}
+                <div class="inline-flex items-center gap-1 shrink-0">
+                  <button type="button" data-row="{{ item | tojson | forceescape }}" @click.stop="openEdit(JSON.parse($el.dataset.row))"
+                          class="px-2.5 py-1 rounded-full bg-surface-subtle text-charcoal font-label font-medium">Edit</button>
+                  <button type="button" data-row="{{ item | tojson | forceescape }}" @click.stop="promptDelete(JSON.parse($el.dataset.row))"
+                          class="px-2.5 py-1 rounded-full bg-danger/10 text-danger font-label font-medium">Hapus</button>
+                </div>
+                {% endif %}
+              </div>
+            </article>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="p-gutter-lg text-center flex flex-col items-center gap-2 bg-canvas/30">
+            <p class="font-body text-xs text-slate">Belum ada data pada sub-kategori <strong>{{ grp.sub_kategori }}</strong>.</p>
+            {% if can_edit %}
+            <button type="button"
+                    data-kat="{{ grp.kategori }}"
+                    data-sub="{{ grp.sub_kategori }}"
+                    @click="openCreateForSubCat($el.dataset.kat, $el.dataset.sub)"
+                    class="inline-flex items-center gap-1 rounded-full bg-primary hover:bg-primary-hover text-on-ink px-3.5 py-1.5 font-label text-xs font-semibold">
+              <span class="material-symbols-outlined text-label-md" aria-hidden="true">add</span>
+              <span>Tambah Data Pertama</span>
+            </button>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+      </section>
+      {% endfor %}
+      {% else %}
+      <div class="bg-surface border border-border rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-headline-lg text-slate" aria-hidden="true">shield</span>
+        <p class="font-title text-title-md text-on-surface">Tidak ada Sub Kategori atau item Uptime yang cocok</p>
+        <p class="font-body text-label-md text-slate max-w-md">
+          {% if up.filters.q %}
+            Coba ubah kata kunci pencarian di atas.
+          {% else %}
+            Klik tombol <strong class="text-on-surface">Tambah Sub Kategori</strong> untuk mulai menambahkan sub-kategori pada kategori ini.
+          {% endif %}
+        </p>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Right Column (4 cols): Catatan Terstruktur (Tampil di samping tiap Kategori sesuai Stitch V2) -->
+    <aside aria-label="Catatan Terstruktur" class="lg:col-span-4 flex flex-col gap-gutter-md">
+      <div class="bg-surface border border-border rounded-xl p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm pb-gutter-md border-b border-border">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm uppercase text-primary-hover">Referensi &amp; Panduan</span>
+            <h2 class="font-headline text-title-lg text-on-surface">Catatan Terstruktur</h2>
+          </div>
+          {% if can_edit %}
+          <button type="button"
+                  @click="openCreateNote()"
+                  class="inline-flex items-center gap-gutter-xs rounded-full bg-canvas border border-border hover:bg-primary-tint hover:text-primary-hover px-gutter-sm py-gutter-xs font-label text-label-sm text-on-surface shrink-0 transition-colors">
+            <span class="material-symbols-outlined text-label-md" aria-hidden="true">add</span>
+            <span>Tambah Catatan</span>
+          </button>
+          {% endif %}
+        </div>
+
+        {% if up.all_notes %}
+        <div class="flex flex-col divide-y divide-border">
+          {% for note in up.all_notes[:4] %}
+          <article data-row="{{ note | tojson | forceescape }}"
+                   @click="openNoteDetail(JSON.parse($el.dataset.row))"
+                   class="py-gutter-md first:pt-0 last:pb-0 flex flex-col gap-gutter-xs cursor-pointer group">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="font-headline text-title-md text-on-surface group-hover:text-primary-hover transition-colors text-pretty">
+                {{ note.nama_catatan or 'Catatan Uptime' }}
+              </h3>
+              {% if can_edit %}
+              <button type="button"
+                      data-row="{{ note | tojson | forceescape }}"
+                      @click.stop="openEditNote(JSON.parse($el.dataset.row))"
+                      title="Edit catatan"
+                      aria-label="Edit catatan"
+                      class="w-7 h-7 rounded-full hover:bg-primary-tint text-slate hover:text-primary-hover inline-flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-label-md" aria-hidden="true">edit</span>
+              </button>
+              {% endif %}
+            </div>
+
+            {% if note.link_url %}
+            <div @click.stop>
+              <a href="{{ note.link_url }}"
+                 target="_blank"
+                 rel="noopener noreferrer"
+                 class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-primary-hover hover:underline break-all">
+                <span>{{ note.link_url if not note.link or note.link == note.link_url else note.link }}</span>
+                <span class="material-symbols-outlined text-label-md shrink-0" aria-hidden="true">open_in_new</span>
+              </a>
+            </div>
+            {% elif note.link %}
+            <span class="font-label text-label-sm text-slate break-all">{{ note.link }}</span>
+            {% endif %}
+
+            <p class="font-body text-xs text-charcoal whitespace-pre-line leading-relaxed pt-gutter-xs">
+              {{ note.isi_catatan or '-' }}
+            </p>
+          </article>
+          {% endfor %}
+        </div>
+
+        <div class="pt-gutter-sm border-t border-border flex items-center justify-between text-xs">
+          <span class="font-label text-slate tabular-nums">
+            {{ up.notes_total_count }} catatan tersedia
+          </span>
+          <button type="button"
+                  @click="switchTab(catatanKey)"
+                  class="inline-flex items-center gap-1 font-label text-label-sm text-primary-hover hover:underline">
+            <span>Buka Halaman Catatan</span>
+            <span class="material-symbols-outlined text-label-md" aria-hidden="true">arrow_forward</span>
+          </button>
+        </div>
+        {% else %}
+        <div class="py-4 text-center space-y-2">
+          <p class="font-body text-xs text-slate">Belum ada catatan pada sheet <strong class="text-on-surface">catatan uptime</strong>.</p>
+          {% if can_edit %}
+          <button type="button"
+                  @click="openCreateNote()"
+                  class="inline-flex items-center gap-1 rounded-full bg-canvas border border-border hover:bg-primary-tint px-3 py-1 font-label text-xs text-on-surface">
+            <span class="material-symbols-outlined text-label-md" aria-hidden="true">add</span>
+            <span>Tambah Catatan Pertama</span>
+          </button>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </aside>
+
+  </div>
+  {% endif %}
+</div>

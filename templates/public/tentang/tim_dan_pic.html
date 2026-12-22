@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+
+{% block title %}Tim &amp; Direktori PIC — Tentang Kami | DCP Portal{% endblock %}
+
+{% block content %}
+<div id="direktori-pic"
+     x-data="{
+       activeCategory: '{{ selected_category }}',
+       searchQuery: '{{ query }}',
+       selectedPic: null
+     }"
+     @open-pic-contact.window="selectedPic = $event.detail"
+     @reset-pic-filters.window="activeCategory = 'Semua'; searchQuery = ''"
+     @keydown.window.escape="selectedPic = null">
+
+  <!-- Section 1: Editorial Page Header & Breadcrumb -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-gutter-lg">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-slate mb-gutter-lg">
+      <a href="/" class="hover:text-primary-hover transition-colors duration-micro-interaction">Beranda</a>
+      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+      <a href="/tentang/profil-divisi" class="hover:text-primary-hover transition-colors duration-micro-interaction">Tentang Kami</a>
+      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+      <span class="text-on-surface font-semibold" aria-current="page">Tim &amp; Direktori PIC</span>
+    </nav>
+
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-lg" data-aos="fade-up">
+      <div class="max-w-3xl">
+        <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-sm">Departemen IT Delivery Channel, Payment &amp; Integration System</span>
+        <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-surface mb-gutter-md text-balance">
+          Tim &amp; Direktori PIC Layanan Dept. IT DCP
+        </h1>
+        <p class="font-body text-body-lg text-on-surface-muted max-w-prose text-pretty">
+          Temukan Main PIC dan Backup PIC untuk setiap aplikasi layanan bisnis di bawah Divisi IT Application Services (APS). Gunakan pencarian cepat atau filter kategori untuk koordinasi rilis, pemeliharaan, maupun eskalasi.
+        </p>
+      </div>
+
+      <div class="bg-surface border border-border rounded-lg px-gutter-lg py-gutter-md flex items-center gap-gutter-md shrink-0 shadow-sm">
+        <div class="w-10 h-10 rounded-md bg-primary-tint text-primary-hover flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">support_agent</span>
+        </div>
+        <div>
+          <p class="font-title text-label-lg text-on-surface tabular-nums">{{ total_apps }} Aplikasi Aktif</p>
+          <p class="font-label text-label-md text-slate">Main &amp; Backup PIC Terdaftar</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: HTMX Live Search & Category Filter Bar -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-gutter-xl">
+    <div class="bg-surface border border-border rounded-lg p-gutter-md shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-gutter-md"
+         data-aos="fade-up">
+      <div class="relative flex-1 lg:max-w-md flex items-center">
+        <span class="material-symbols-outlined text-title-md text-slate absolute left-gutter-md pointer-events-none" aria-hidden="true">search</span>
+        <input id="pic-search-input"
+               type="search"
+               name="q"
+               x-model="searchQuery"
+               hx-get="/partials/pic-directory"
+               hx-trigger="keyup changed delay:200ms, search"
+               hx-include="#pic-category-input"
+               hx-target="#pic-cards-container"
+               hx-indicator="#pic-loading-indicator"
+               placeholder="Cari nama PIC atau nama aplikasi..."
+               aria-label="Cari nama PIC atau nama aplikasi"
+               class="w-full rounded-full bg-surface-subtle border border-border pl-10 pr-10 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-slate focus:border-primary focus:ring-primary">
+        <span id="pic-loading-indicator"
+              class="htmx-indicator material-symbols-outlined text-title-md text-primary-hover animate-spin absolute right-gutter-md pointer-events-none"
+              aria-hidden="true">progress_activity</span>
+        <input id="pic-category-input" type="hidden" name="category" :value="activeCategory">
+      </div>
+
+      <div role="group" aria-label="Filter Kategori Aplikasi" class="flex flex-wrap items-center gap-gutter-xs">
+        {% for cat in categories %}
+        <button type="button"
+                @click="activeCategory = '{{ cat }}'"
+                hx-get="/partials/pic-directory"
+                hx-vals='{"category": "{{ cat }}"}'
+                hx-include="#pic-search-input"
+                hx-target="#pic-cards-container"
+                hx-indicator="#pic-loading-indicator"
+                :aria-pressed="activeCategory === '{{ cat }}'"
+                :class="activeCategory === '{{ cat }}'
+                  ? 'bg-primary-hover text-on-ink'
+                  : 'bg-surface-subtle text-charcoal hover:bg-primary-tint hover:text-primary-hover'"
+                class="rounded-full px-gutter-md py-gutter-xs font-label text-label-md transition-colors duration-micro-interaction active:scale-95">
+          {{ cat }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 3: Responsive Grid of PIC Cards (HTMX Swap Target) -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-section">
+    <div id="pic-cards-container" data-aos="fade-up">
+      {% include "partials/pic_cards.html" %}
+    </div>
+  </section>
+
+  <!-- Slide-Over / Modal Detail Kontak PIC -->
+  <div x-show="selectedPic !== null"
+       x-cloak
+       x-transition:enter="transition ease-out duration-component-transition"
+       x-transition:enter-start="opacity-0"
+       x-transition:enter-end="opacity-100"
+       x-transition:leave="transition ease-in duration-150"
+       x-transition:leave-start="opacity-100"
+       x-transition:leave-end="opacity-0"
+       class="fixed inset-0 z-50 bg-ink/50 backdrop-blur-sm flex items-end md:items-center justify-center md:p-gutter-lg">
+    <div @click.outside="selectedPic = null"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="pic-modal-title"
+         class="w-full md:max-w-lg bg-surface rounded-t-xl md:rounded-xl border border-border shadow-2xl overflow-hidden">
+      <div class="p-gutter-lg border-b border-border flex items-start justify-between gap-gutter-md">
+        <div>
+          <span class="inline-block font-label text-label-sm uppercase px-gutter-sm py-gutter-xs rounded-full bg-primary-tint text-primary-hover mb-gutter-xs"
+                x-text="selectedPic?.category"></span>
+          <h2 id="pic-modal-title" class="font-headline text-headline-md text-on-surface" x-text="selectedPic?.name"></h2>
+          <p class="font-body text-label-md text-slate" x-text="selectedPic?.short_label"></p>
+        </div>
+        <button type="button"
+                @click="selectedPic = null"
+                aria-label="Tutup Detail Kontak PIC"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/60 text-charcoal flex items-center justify-center shrink-0 transition-colors">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div class="bg-canvas border border-border rounded-lg p-gutter-md flex items-center gap-gutter-sm">
+            <div class="w-10 h-10 rounded-full bg-ink text-on-ink font-label text-label-md flex items-center justify-center shrink-0"
+                 x-text="selectedPic?.main_initials"></div>
+            <div>
+              <p class="font-label text-label-sm text-primary-hover uppercase">Main PIC</p>
+              <p class="font-title text-label-lg text-on-surface" x-text="selectedPic?.main_pic"></p>
+            </div>
+          </div>
+          <div class="bg-canvas border border-border rounded-lg p-gutter-md flex items-center gap-gutter-sm">
+            <div class="w-10 h-10 rounded-full bg-primary-tint text-primary-hover font-label text-label-md flex items-center justify-center shrink-0"
+                 x-text="selectedPic?.backup_initials"></div>
+            <div>
+              <p class="font-label text-label-sm text-slate uppercase">Backup PIC</p>
+              <p class="font-title text-label-lg text-on-surface" x-text="selectedPic?.backup_pic"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-surface-subtle rounded-lg p-gutter-md flex flex-col gap-gutter-xs font-body text-label-md text-charcoal">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span class="text-slate">Model Dukungan</span>
+            <span class="font-semibold text-on-surface" x-text="selectedPic?.support_model"></span>
+          </div>
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span class="text-slate">Status Operasional</span>
+            <span class="font-semibold text-on-surface" x-text="selectedPic?.status"></span>
+          </div>
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span class="text-slate">Jam Koordinasi Reguler</span>
+            <span class="font-semibold text-on-surface tabular-nums">Senin–Jumat, 08:00–17:00 WIB</span>
+          </div>
+        </div>
+
+        <p class="font-body text-label-md text-slate">
+          Untuk koordinasi rilis, permintaan SR/MR, atau eskalasi insiden aplikasi terkait, hubungi kanal resmi divisi dengan menyebut nama aplikasi dan PIC di atas.
+        </p>
+
+        <div class="flex flex-col sm:flex-row gap-gutter-sm pt-gutter-xs">
+          <a href="/bantuan"
+             class="flex-1 inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary hover:bg-primary-hover text-on-ink px-gutter-lg py-2.5 font-label text-label-lg transition-colors duration-micro-interaction">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">contact_support</span>
+            <span>Kanal Kontak Resmi</span>
+          </a>
+          <a :href="selectedPic?.href || '/aplikasi'"
+             class="flex-1 inline-flex items-center justify-center gap-gutter-xs rounded-full bg-ink hover:bg-charcoal text-on-ink px-gutter-lg py-2.5 font-label text-label-lg transition-colors duration-micro-interaction">
+            <span>Detail Aplikasi</span>
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

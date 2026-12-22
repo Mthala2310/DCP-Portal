@@ -1,0 +1,71 @@
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-xs mb-gutter-lg">
+  <p class="font-label text-label-md text-charcoal tabular-nums">
+    Menampilkan {{ catalog_apps|length }} aplikasi
+  </p>
+  <a href="/tentang/tim-dan-pic"
+     class="inline-flex items-center gap-gutter-xs font-label text-label-md text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+    <span>Lihat Direktori PIC Lengkap</span>
+    <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
+  </a>
+</div>
+
+{% if catalog_apps %}
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
+  {% for app in catalog_apps %}
+  <article class="h-full bg-surface border border-border rounded-xl overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-micro-interaction flex flex-col">
+    <div class="relative aspect-[4/3] bg-canvas overflow-hidden">
+      <img src="{{ app.image }}"
+           alt="{{ app.image_alt }}"
+           class="w-full h-full object-cover"
+           loading="lazy">
+      <span class="absolute top-gutter-md left-gutter-md rounded-full bg-surface text-primary-hover px-gutter-md py-gutter-xs font-label text-label-sm uppercase shadow-sm">
+        {{ app.directory_category }}
+      </span>
+    </div>
+
+    <div class="p-gutter-lg flex-1 flex flex-col justify-between gap-gutter-md">
+      <div class="flex flex-col gap-gutter-xs">
+        <h2 class="font-title text-title-lg text-on-surface">{{ app.name }}</h2>
+        <p class="font-body text-body-md text-on-surface-muted line-clamp-2">
+          {{ app.summary }}
+        </p>
+      </div>
+      <div class="pt-gutter-md border-t border-border flex items-center justify-between gap-gutter-sm">
+        <span class="font-label text-label-md text-charcoal truncate">
+          PIC: {{ app.main_pic }}
+        </span>
+        <a href="{{ app.href }}"
+           class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary-hover hover:text-ink transition-colors duration-micro-interaction shrink-0">
+          <span>Cek Selengkapnya</span>
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+        </a>
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="bg-surface border border-border rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-md shadow-sm">
+  <div class="w-12 h-12 rounded-full bg-primary-tint text-primary-hover flex items-center justify-center">
+    <span class="material-symbols-outlined text-headline-md" aria-hidden="true">search_off</span>
+  </div>
+  <div>
+    <h2 class="font-title text-title-md text-on-surface mb-gutter-xs">Aplikasi Tidak Ditemukan</h2>
+    <p class="font-body text-body-md text-on-surface-muted max-w-md">
+      {% if query %}
+        Tidak ada aplikasi yang cocok dengan "<span class="font-semibold text-on-surface">{{ query }}</span>"{% if selected_category and selected_category != 'Semua' %} di kategori <span class="font-semibold text-on-surface">{{ selected_category }}</span>{% endif %}.
+      {% else %}
+        Belum ada aplikasi di kategori <span class="font-semibold text-on-surface">{{ selected_category }}</span>.
+      {% endif %}
+    </p>
+  </div>
+  <button type="button"
+          hx-get="/partials/aplikasi-catalog?category=Semua"
+          hx-target="#aplikasi-cards-container"
+          @click="$dispatch('reset-app-filters')"
+          class="inline-flex items-center gap-gutter-xs rounded-full bg-ink hover:bg-charcoal text-on-ink px-gutter-lg py-gutter-sm font-label text-label-md transition-colors duration-micro-interaction active:scale-95">
+    <span class="material-symbols-outlined text-title-md" aria-hidden="true">restart_alt</span>
+    <span>Reset Pencarian</span>
+  </button>
+</div>
+{% endif %}

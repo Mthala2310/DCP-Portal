@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}{{ pillar.nav_label }} — Layanan Kami | DCP Portal{% endblock %}
+
+{% block content %}
+<div id="layanan-{{ pillar.slug }}">
+
+  <!-- 1. Asymmetric Split Editorial Hero + Clean Visual + 3-Col Strip -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-section">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-slate mb-gutter-lg">
+      <a href="/" class="hover:text-primary-hover transition-colors duration-micro-interaction">Beranda</a>
+      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+      <span>Layanan Kami</span>
+      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+      <span class="text-on-surface font-semibold" aria-current="page">{{ pillar.nav_label }}</span>
+    </nav>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+      <div class="lg:col-span-7 flex flex-col gap-gutter-md" data-aos="fade-up">
+        <span class="inline-flex items-center gap-gutter-xs self-start rounded-full bg-primary-tint text-primary-hover px-gutter-md py-gutter-xs font-label text-label-sm uppercase">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">{{ pillar.badge_icon }}</span>
+          <span>{{ pillar.badge }}</span>
+        </span>
+        <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-surface text-balance">
+          {{ pillar.headline }}
+        </h1>
+        <p class="font-body text-body-md md:text-body-lg text-on-surface-muted max-w-prose text-pretty">
+          {{ pillar.lead }}
+        </p>
+        <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
+          <a href="{{ pillar.primary_cta.href }}"
+             class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary-hover hover:bg-ink text-on-ink px-gutter-lg py-gutter-sm transition-all duration-micro-interaction active:scale-95">
+            <span class="font-label text-label-lg">{{ pillar.primary_cta.label }}</span>
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+          </a>
+          <a href="{{ pillar.secondary_cta.href }}"
+             class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-surface hover:bg-surface-subtle text-on-surface border border-border px-gutter-lg py-gutter-sm transition-colors duration-micro-interaction">
+            <span class="font-label text-label-lg">{{ pillar.secondary_cta.label }}</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5" data-aos="fade-up" data-aos-delay="90">
+        <div class="rounded-xl overflow-hidden border border-border shadow-sm bg-canvas aspect-[4/3]">
+          <img src="{{ pillar.hero_card.image }}"
+               alt="{{ pillar.hero_card.image_alt }}"
+               class="w-full h-full object-cover">
+        </div>
+      </div>
+    </div>
+
+    <!-- Compact 3-Column Pillar Strip -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md mt-gutter-xl pt-gutter-xl border-t border-border">
+      {% for strip in pillar.hero_strips %}
+      <div data-aos="fade-up"
+           data-aos-delay="{{ loop.index0 * 80 }}"
+           class="bg-surface border border-border rounded-lg p-gutter-md flex items-center gap-gutter-md hover:-translate-y-0.5 hover:shadow-sm transition-all duration-micro-interaction">
+        <div class="w-10 h-10 rounded-md bg-primary-tint text-primary-hover flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">{{ strip.icon }}</span>
+        </div>
+        <div>
+          <p class="font-title text-label-lg text-on-surface">{{ strip.title }}</p>
+          <p class="font-body text-label-md text-charcoal">{{ strip.subtitle }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- 2. Reversed Surface Band: Narrative Left + Bento Media & Dark Callout Right -->
+  <section class="bg-surface border-y border-border py-section">
+    <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+      <div class="lg:col-span-6 flex flex-col gap-gutter-md" data-aos="fade-up">
+        <span class="font-label text-label-sm uppercase text-primary-hover">{{ pillar.split.eyebrow }}</span>
+        <h2 class="font-headline text-headline-md md:text-headline-lg text-on-surface text-balance">
+          {{ pillar.split.title }}
+        </h2>
+        {% for para in pillar.split.paragraphs %}
+        <p class="font-body text-body-md text-on-surface-muted text-pretty">
+          {{ para }}
+        </p>
+        {% endfor %}
+
+        <div class="flex flex-col gap-gutter-sm pt-gutter-sm">
+          {% for spec in pillar.split.specs %}
+          <div class="bg-canvas border border-border rounded-md px-gutter-md py-gutter-sm flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-xs sm:gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-primary-hover shrink-0" aria-hidden="true">check_circle</span>
+              <span class="font-title text-label-lg text-on-surface">{{ spec.label }}</span>
+            </div>
+            <span class="font-label text-label-md text-charcoal tabular-nums">{{ spec.value }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="lg:col-span-6 flex flex-col gap-gutter-md" data-aos="fade-up" data-aos-delay="90">
+        <div class="rounded-xl overflow-hidden border border-border aspect-[16/10] bg-canvas">
+          <img src="{{ pillar.split.image }}"
+               alt="{{ pillar.split.image_alt }}"
+               class="w-full h-full object-cover"
+               loading="lazy">
+        </div>
+        <div class="bg-ink text-on-ink rounded-xl p-gutter-lg flex items-start gap-gutter-md">
+          <div class="w-10 h-10 rounded-md bg-primary-hover text-on-ink flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">{{ pillar.split.callout_icon }}</span>
+          </div>
+          <div>
+            <h3 class="font-title text-title-md text-on-ink mb-gutter-xs">{{ pillar.split.callout_title }}</h3>
+            <p class="font-body text-body-md text-surface-subtle">
+              {{ pillar.split.callout_description }}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Asymmetric 5/7 Stacked Timeline -->
+  <section id="siklus-ketahanan" class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg py-section">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+      <div class="lg:col-span-5 flex flex-col gap-gutter-md" data-aos="fade-up">
+        <span class="font-label text-label-sm uppercase text-primary-hover">{{ pillar.timeline_eyebrow }}</span>
+        <h2 class="font-headline text-headline-md md:text-headline-lg text-on-surface text-balance">
+          {{ pillar.timeline_title }}
+        </h2>
+        <p class="font-body text-body-md text-on-surface-muted text-pretty">
+          {{ pillar.timeline_lead }}
+        </p>
+        <div class="bg-primary-tint border border-border rounded-xl p-gutter-lg flex flex-col gap-gutter-xs mt-gutter-xs">
+          <span class="font-label text-label-sm uppercase text-primary-hover">{{ pillar.commitment_box.eyebrow }}</span>
+          <p class="font-title text-title-md text-on-primary-tint">{{ pillar.commitment_box.title }}</p>
+          <p class="font-body text-body-md text-charcoal">
+            {{ pillar.commitment_box.description }}
+          </p>
+        </div>
+      </div>
+
+      <div class="lg:col-span-7 flex flex-col gap-gutter-md">
+        {% for step in pillar.steps %}
+        <article data-aos="fade-up"
+                 data-aos-delay="{{ loop.index0 * 90 }}"
+                 class="bg-surface border border-border rounded-xl p-gutter-lg flex flex-col sm:flex-row items-start gap-gutter-lg hover:-translate-y-1 hover:shadow-md transition-all duration-micro-interaction">
+          <div class="flex items-center gap-gutter-sm shrink-0">
+            <span class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-primary-tint text-primary-hover font-label text-label-sm uppercase">{{ step.badge }}</span>
+            <div class="w-10 h-10 rounded-lg bg-canvas border border-border text-primary-hover flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">{{ step.icon }}</span>
+            </div>
+          </div>
+          <div class="flex-1 flex flex-col gap-gutter-xs">
+            <h3 class="font-title text-title-lg text-on-surface">{{ step.title }}</h3>
+            <p class="font-body text-body-md text-on-surface-muted">
+              {{ step.description }}
+            </p>
+            <span class="font-label text-label-md text-charcoal pt-gutter-xs">{{ step.output }}</span>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Split 2-Column FAQ (Alpine.js) -->
+  <section class="bg-surface border-y border-border py-section">
+    <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start"
+         x-data="{ openFaq: 0 }">
+      <div class="lg:col-span-4 flex flex-col gap-gutter-sm" data-aos="fade-up">
+        <span class="font-label text-label-sm uppercase text-primary-hover block">{{ pillar.faq_eyebrow }}</span>
+        <h2 class="font-headline text-headline-md md:text-headline-lg text-on-surface">{{ pillar.faq_title }}</h2>
+        <p class="font-body text-body-md text-on-surface-muted">
+          {{ pillar.faq_lead }}
+        </p>
+      </div>
+
+      <div class="lg:col-span-8 flex flex-col gap-gutter-md" data-aos="fade-up" data-aos-delay="80">
+        {% for faq in pillar.faqs %}
+        <div class="bg-canvas border border-border rounded-lg overflow-hidden">
+          <button type="button"
+                  @click="openFaq = (openFaq === {{ loop.index0 }} ? null : {{ loop.index0 }})"
+                  :aria-expanded="openFaq === {{ loop.index0 }}"
+                  class="w-full text-left px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-subtle/60 transition-colors duration-micro-interaction">
+            <span class="font-title text-title-md text-on-surface">{{ faq.question }}</span>
+            <span class="material-symbols-outlined text-title-md shrink-0 transition-transform duration-component-transition"
+                  :class="openFaq === {{ loop.index0 }} ? 'text-primary-hover rotate-180' : 'text-charcoal'"
+                  aria-hidden="true">expand_more</span>
+          </button>
+          <div x-show="openFaq === {{ loop.index0 }}"
+               {% if not loop.first %}x-cloak{% endif %}
+               x-transition:enter="transition ease-out duration-component-transition"
+               x-transition:enter-start="opacity-0 -translate-y-1"
+               x-transition:enter-end="opacity-100 translate-y-0"
+               class="px-gutter-lg pb-gutter-md font-body text-body-md text-on-surface-muted border-t border-border pt-gutter-sm">
+            {{ faq.answer }}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Bottom Help CTA -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg py-section" data-aos="fade-up">
+    <div class="bg-ink text-on-ink rounded-xl p-gutter-lg md:p-gutter-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-gutter-lg">
+      <div class="max-w-2xl">
+        <span class="font-label text-label-sm uppercase text-primary block mb-gutter-xs">{{ pillar.cta.eyebrow }}</span>
+        <h2 class="font-headline text-headline-md md:text-headline-lg text-on-ink mb-gutter-xs text-balance">{{ pillar.cta.title }}</h2>
+        <p class="font-body text-body-md text-surface-subtle text-pretty">
+          {{ pillar.cta.description }}
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-gutter-sm shrink-0">
+        <a href="{{ pillar.cta.primary_href }}"
+           class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary hover:bg-primary-hover text-on-ink px-gutter-lg py-3 font-label text-label-lg transition-all duration-micro-interaction active:scale-95">
+          <span>{{ pillar.cta.primary_label }}</span>
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+        </a>
+        <a href="{{ pillar.cta.secondary_href }}"
+           class="inline-flex items-center justify-center rounded-full border border-charcoal bg-transparent hover:bg-charcoal text-on-ink px-gutter-lg py-3 font-label text-label-lg transition-colors duration-micro-interaction">
+          {{ pillar.cta.secondary_label }}
+        </a>
+      </div>
+    </div>
+  </section>
+
+</div>
+{% endblock %}

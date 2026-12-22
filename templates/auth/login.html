@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Masuk Workspace Tim — DCP Portal{% endblock %}
+
+{% block content %}
+<section class="max-w-md mx-auto px-gutter-md py-section">
+  <div class="bg-surface border border-border rounded-xl p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
+    <div class="flex flex-col gap-gutter-xs text-center">
+      <div class="w-12 h-12 rounded-full bg-primary-hover text-on-ink flex items-center justify-center mx-auto mb-gutter-xs">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">lock</span>
+      </div>
+      <h1 class="font-headline text-headline-md text-on-surface">Workspace Tim Dept. IT DCP</h1>
+      <p class="font-body text-label-md text-slate">Masuk untuk mengelola operasional 78 sheet &amp; portal layanan.</p>
+    </div>
+
+    {% if error %}
+    <div role="alert"
+         class="rounded-lg bg-danger/10 border border-danger/30 px-gutter-md py-gutter-sm flex items-start gap-gutter-sm text-danger">
+      <span class="material-symbols-outlined text-title-md shrink-0 mt-0.5" aria-hidden="true">error</span>
+      <p class="font-label text-label-md">{{ error }}</p>
+    </div>
+    {% endif %}
+
+    <form method="post"
+          action="/login"
+          hx-boost="false"
+          x-data="{ submitting: false }"
+          @submit="submitting = true"
+          @pageshow.window="submitting = false"
+          class="flex flex-col gap-gutter-md">
+      <input type="hidden" name="next_url" value="{{ next_url or '/workspace' }}">
+      <div>
+        <label for="username" class="block font-label text-label-md text-charcoal mb-1">Username</label>
+        <input id="username"
+               name="username"
+               type="text"
+               value="{{ username or '' }}"
+               required
+               autofocus
+               autocomplete="username"
+               placeholder="Masukkan username akun tim"
+               class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md">
+      </div>
+      <div>
+        <label for="password" class="block font-label text-label-md text-charcoal mb-1">Password</label>
+        <input id="password"
+               name="password"
+               type="password"
+               required
+               autocomplete="current-password"
+               placeholder="Masukkan password"
+               class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md">
+      </div>
+      <button type="submit"
+              :class="submitting ? 'opacity-75 pointer-events-none' : ''"
+              class="w-full inline-flex items-center justify-center gap-2 rounded-full bg-ink hover:bg-primary-hover text-on-ink py-3 font-label text-label-lg transition-colors duration-micro-interaction active:scale-95">
+        <span x-show="submitting" x-cloak class="material-symbols-outlined text-title-md animate-spin" aria-hidden="true">progress_activity</span>
+        <span x-text="submitting ? 'Memverifikasi akun...' : 'Masuk ke Workspace'">Masuk ke Workspace</span>
+      </button>
+    </form>
+
+    <p class="font-body text-label-md text-slate text-center bg-surface-subtle p-gutter-md rounded-md">
+      Akses khusus akun terdaftar. Hubungi Admin divisi jika terkendala.
+    </p>
+
+    <a href="/" class="text-center font-label text-label-md text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+      ← Kembali ke Portal Publik
+    </a>
+  </div>
+</section>
+{% endblock %}

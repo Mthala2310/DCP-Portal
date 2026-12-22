@@ -1,0 +1,176 @@
+<div id="users-live-region" class="flex flex-col gap-gutter-md" x-init="syncMeta()">
+  <script id="users-meta-payload" type="application/json">{{ {
+    "filters": um.filters,
+    "role_filters": um.role_filters,
+    "status_filters": um.status_filters,
+    "role_options": um.role_options,
+    "status_options": um.status_options,
+    "page": um.page
+  } | tojson }}</script>
+
+  {% if um.rows %}
+  <section class="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
+    <!-- Top Bar -->
+    <div class="px-gutter-lg py-gutter-md border-b border-border flex flex-wrap items-center justify-between gap-gutter-sm">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span class="rounded-full bg-primary-tint text-primary-hover px-2.5 py-0.5 font-label text-label-sm font-semibold">
+          SQLite
+        </span>
+        <h2 class="font-headline text-title-md text-on-surface">
+          Daftar Akun &amp; Hak Akses Tim
+        </h2>
+      </div>
+      <span class="font-label text-label-sm text-slate tabular-nums">
+        {{ um.start_index }}–{{ um.end_index }} dari {{ um.total_filtered }} akun
+      </span>
+    </div>
+
+    <!-- Desktop Table -->
+    <div class="hidden md:block overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-border bg-canvas/60 font-label text-[11px] uppercase tracking-wider text-slate">
+            <th class="py-3 pl-gutter-lg pr-3 whitespace-nowrap">User ID</th>
+            <th class="py-3 px-3 min-w-[220px]">Nama Lengkap</th>
+            <th class="py-3 px-3 whitespace-nowrap">Username</th>
+            <th class="py-3 px-3 whitespace-nowrap">Role</th>
+            <th class="py-3 px-3 whitespace-nowrap">Status Akun</th>
+            <th class="py-3 px-3 whitespace-nowrap">Last Login</th>
+            <th class="py-3 pl-3 pr-gutter-lg text-right whitespace-nowrap">Aksi</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border text-sm">
+          {% for row in um.rows %}
+          {% set is_self = (row.user_id == current_user.user_id) %}
+          <tr class="hover:bg-canvas/70 transition-colors align-middle">
+            <td class="py-3 pl-gutter-lg pr-3 font-label text-label-md font-semibold text-primary-hover whitespace-nowrap tabular-nums">
+              {{ row.user_id }}
+            </td>
+            <td class="py-3 px-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-8 h-8 rounded-full bg-ink text-on-ink font-label text-xs font-semibold inline-flex items-center justify-center shrink-0">
+                  {{ row.initials }}
+                </span>
+                <p class="font-title text-label-lg text-on-surface truncate">
+                  {{ row.nama_lengkap }}
+                  {% if is_self %}
+                  <span class="ml-1.5 font-label text-[11px] font-semibold text-primary-hover">(Anda)</span>
+                  {% endif %}
+                </p>
+              </div>
+            </td>
+            <td class="py-3 px-3 font-mono text-xs text-charcoal whitespace-nowrap">
+              @{{ row.username }}
+            </td>
+            <td class="py-3 px-3 font-label text-label-md whitespace-nowrap {{ 'font-semibold text-primary-hover' if row.role == 'Admin' else 'text-charcoal' }}">
+              {{ row.role }}
+            </td>
+            <td class="py-3 px-3 font-label text-label-md whitespace-nowrap {{ 'font-semibold text-success' if row.status == 'Active' else 'font-semibold text-warning' }}">
+              {{ row.status }}
+            </td>
+            <td class="py-3 px-3 font-body text-xs text-slate whitespace-nowrap tabular-nums">
+              {{ row.last_login }}
+            </td>
+            <td class="py-3 pl-3 pr-gutter-lg text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                <button type="button"
+                        data-row="{{ row | tojson | forceescape }}"
+                        @click="openEdit(JSON.parse($el.dataset.row))"
+                        title="Edit akun / Reset password"
+                        aria-label="Edit akun {{ row.username }}"
+                        class="w-7 h-7 rounded-full hover:bg-primary-tint text-charcoal hover:text-primary-hover inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+                </button>
+                <button type="button"
+                        data-row="{{ row | tojson | forceescape }}"
+                        {% if is_self %}disabled title="Tidak dapat menghapus akun sendiri"{% else %}@click="promptDelete(JSON.parse($el.dataset.row))" title="Hapus akun"{% endif %}
+                        aria-label="Hapus akun {{ row.username }}"
+                        class="w-7 h-7 rounded-full hover:bg-danger/10 text-slate hover:text-danger disabled:opacity-30 disabled:pointer-events-none inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Mobile Card View -->
+    <div class="md:hidden divide-y divide-border">
+      {% for row in um.rows %}
+      {% set is_self = (row.user_id == current_user.user_id) %}
+      <article class="p-gutter-md flex flex-col gap-2.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-8 h-8 rounded-full bg-ink text-on-ink font-label text-xs font-semibold inline-flex items-center justify-center shrink-0">
+              {{ row.initials }}
+            </span>
+            <div class="min-w-0">
+              <p class="font-title text-label-lg text-on-surface truncate">{{ row.nama_lengkap }}</p>
+              <p class="font-mono text-xs text-slate">{{ row.user_id }} · @{{ row.username }}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button"
+                    data-row="{{ row | tojson | forceescape }}"
+                    @click="openEdit(JSON.parse($el.dataset.row))"
+                    class="px-2.5 py-1 rounded-full border border-border text-xs font-label text-charcoal">
+              Edit
+            </button>
+            {% if not is_self %}
+            <button type="button"
+                    data-row="{{ row | tojson | forceescape }}"
+                    @click="promptDelete(JSON.parse($el.dataset.row))"
+                    class="px-2.5 py-1 rounded-full border border-danger/30 text-xs font-label text-danger">
+              Hapus
+            </button>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs border-t border-border">
+          <div class="flex items-center gap-3 font-label">
+            <span class="{{ 'font-semibold text-primary-hover' if row.role == 'Admin' else 'text-charcoal' }}">{{ row.role }}</span>
+            <span class="text-border">·</span>
+            <span class="{{ 'font-semibold text-success' if row.status == 'Active' else 'font-semibold text-warning' }}">{{ row.status }}</span>
+          </div>
+          <span class="font-body text-[11px] text-slate tabular-nums">Login: {{ row.last_login }}</span>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if um.total_pages > 1 %}
+  <div class="px-gutter-lg py-gutter-sm bg-surface border border-border rounded-xl flex items-center justify-between gap-gutter-sm text-xs">
+    <span class="font-label text-slate tabular-nums">
+      Hal <strong class="text-on-surface font-semibold">{{ um.page }}</strong> / {{ um.total_pages }} · {{ um.total_filtered }} akun
+    </span>
+    <div class="flex items-center gap-1.5">
+      <button type="button"
+              @click="goToPage({{ um.page - 1 }})"
+              {% if um.page <= 1 %}disabled{% endif %}
+              class="px-3 py-1 rounded-full border border-border bg-canvas hover:bg-surface-subtle disabled:opacity-40 font-label text-charcoal">
+        Sebelumnya
+      </button>
+      <button type="button"
+              @click="goToPage({{ um.page + 1 }})"
+              {% if um.page >= um.total_pages %}disabled{% endif %}
+              class="px-3 py-1 rounded-full border border-border bg-canvas hover:bg-surface-subtle disabled:opacity-40 font-label text-charcoal">
+        Berikutnya
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="bg-surface border border-border rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-sm shadow-sm">
+    <span class="material-symbols-outlined text-headline-lg text-slate" aria-hidden="true">manage_accounts</span>
+    <p class="font-title text-title-md text-on-surface">Tidak ada akun pengguna yang cocok</p>
+    <p class="font-body text-label-md text-slate max-w-md">
+      Coba ubah filter Role, Status Akun, atau kata kunci pencarian di atas.
+    </p>
+  </div>
+  {% endif %}
+</div>

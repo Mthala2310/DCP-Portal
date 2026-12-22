@@ -1,0 +1,564 @@
+{% extends "base.html" %}
+
+{% block title %}Handover OTI — Workspace DCP Portal{% endblock %}
+
+{% block content %}
+<script id="ho-init" type="application/json">{{ {
+  "app": ho.filters.app,
+  "jalur": ho.filters.jalur,
+  "q": ho.filters.q,
+  "page": ho.page,
+  "today_iso": ho.today_iso,
+  "app_filters": ho.app_filters,
+  "jalur_filters": ho.jalur_filters,
+  "app_options": ho.app_options,
+  "uic_options": ho.uic_options,
+  "jalur_choices": ho.jalur_choices
+} | tojson }}</script>
+
+<div id="workspace-handover-oti"
+     x-data="{
+       app: 'Semua',
+       jalur: 'Semua',
+       q: '',
+       page: 1,
+       todayIso: '',
+       appFilters: ['Semua'],
+       jalurFilters: [['Semua', 'Semua Jalur (APP & SVM)'], ['APP', 'Ke OTI (APP)'], ['SVM', 'Ke OTI (SVM)']],
+       appOptions: [],
+       uicOptions: [],
+       jalurChoices: [],
+       isLoading: false,
+       detailOpen: false,
+       detailRow: null,
+       drawerOpen: false,
+       drawerMode: 'create',
+       form: {
+         row_number: 0,
+         item_id: '',
+         aplikasi: '',
+         dokumen_handover: '',
+         nama_dokumen: '',
+         uic: '',
+         isp_ppo: '',
+         tgl_diserahkan: '',
+         app_svm: '',
+         tgl_diterima: '',
+         keterangan: '',
+         w4_maret: '',
+         progress_7_april: ''
+       },
+       deleteOpen: false,
+       deleteTarget: null,
+       toastOpen: false,
+       toastMsg: '',
+       toastTimer: null,
+       init() {
+         try {
+           const cfg = JSON.parse(document.getElementById('ho-init').textContent);
+           this.app = cfg.app || 'Semua';
+           this.jalur = cfg.jalur || 'Semua';
+           this.q = cfg.q || '';
+           this.page = Number(cfg.page || 1);
+           this.todayIso = cfg.today_iso || '';
+           if (Array.isArray(cfg.app_filters)) this.appFilters = cfg.app_filters;
+           if (Array.isArray(cfg.jalur_filters)) this.jalurFilters = cfg.jalur_filters;
+           this.appOptions = cfg.app_options || [];
+           this.uicOptions = cfg.uic_options || [];
+           this.jalurChoices = cfg.jalur_choices || [];
+         } catch (e) {}
+       },
+       syncMeta() {
+         try {
+           const el = document.getElementById('ho-meta-payload');
+           if (!el) return;
+           const meta = JSON.parse(el.textContent);
+           if (meta.filters) {
+             this.app = meta.filters.app || 'Semua';
+             this.jalur = meta.filters.jalur || 'Semua';
+           }
+           if (Array.isArray(meta.app_filters)) this.appFilters = meta.app_filters;
+           if (Array.isArray(meta.jalur_filters)) this.jalurFilters = meta.jalur_filters;
+           if (Array.isArray(meta.app_options)) this.appOptions = meta.app_options;
+           if (Array.isArray(meta.uic_options)) this.uicOptions = meta.uic_options;
+           if (Array.isArray(meta.jalur_choices)) this.jalurChoices = meta.jalur_choices;
+           if (meta.page) this.page = Number(meta.page);
+         } catch (e) {}
+       },
+       hasActiveFilters() {
+         return this.app !== 'Semua' || this.jalur !== 'Semua' || (this.q && this.q.trim() !== '');
+       },
+       refreshHandover(resetPage = true) {
+         if (resetPage) this.page = 1;
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('GET', '/workspace/partials/handover', {
+             target: '#handover-live-region',
+             swap: 'outerHTML',
+             values: {
+               app: this.app,
+               jalur: this.jalur,
+               q: this.q,
+               page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       resetFilters() {
+         this.app = 'Semua';
+         this.jalur = 'Semua';
+         this.q = '';
+         this.refreshHandover(true);
+       },
+       goToPage(p) {
+         this.page = Number(p || 1);
+         this.refreshHandover(false);
+       },
+       exportHref() {
+         const params = new URLSearchParams({
+           app: this.app,
+           jalur: this.jalur,
+           q: this.q
+         });
+         return '/workspace/directory-notes/handover/export.xlsx?' + params.toString();
+       },
+       toggleStatus(rowNum, itemId, field, value) {
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('POST', '/workspace/directory-notes/handover/toggle', {
+             target: '#handover-live-region',
+             swap: 'outerHTML',
+             values: {
+               row_number: rowNum,
+               item_id: itemId,
+               field: field,
+               value: value,
+               active_app: this.app,
+               active_jalur: this.jalur,
+               active_q: this.q,
+               active_page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       openDetail(row) {
+         if (!row) return;
+         this.detailRow = row;
+         this.detailOpen = true;
+       },
+       openCreate() {
+         this.drawerMode = 'create';
+         let defaultJalur = this.jalurChoices[0] || 'Dokumen Handover aplikasi ke OTI (APP)';
+         if (this.jalur === 'SVM') {
+           defaultJalur = 'Dokumen Handover aplikasi ke OTI (SVM)';
+         }
+         this.form = {
+           row_number: 0,
+           item_id: '',
+           aplikasi: this.app !== 'Semua' ? this.app : (this.appOptions[0] || 'GB Online'),
+           dokumen_handover: defaultJalur,
+           nama_dokumen: '',
+           uic: '',
+           isp_ppo: 'Belum',
+           tgl_diserahkan: '',
+           app_svm: 'Belum',
+           tgl_diterima: '',
+           keterangan: '',
+           w4_maret: '',
+           progress_7_april: ''
+         };
+         this.drawerOpen = true;
+       },
+       openEdit(row) {
+         if (!row) return;
+         this.detailOpen = false;
+         this.drawerMode = 'edit';
+         this.form = {
+           row_number: Number(row.rowNumber || 0),
+           item_id: row.id || '',
+           aplikasi: row.aplikasi || '',
+           dokumen_handover: row.dokumen_handover || (this.jalurChoices[0] || ''),
+           nama_dokumen: row.nama_dokumen || '',
+           uic: row.uic || '',
+           isp_ppo: row.isp_ppo || '',
+           tgl_diserahkan: row.tgl_diserahkan || '',
+           app_svm: row.app_svm || '',
+           tgl_diterima: row.tgl_diterima || '',
+           keterangan: row.keterangan || '',
+           w4_maret: row.w4_maret || '',
+           progress_7_april: row.progress_7_april || ''
+         };
+         this.drawerOpen = true;
+       },
+       promptDelete(row) {
+         if (!row) return;
+         this.deleteTarget = row;
+         this.deleteOpen = true;
+       },
+       showToast(msg) {
+         this.toastMsg = msg || 'Perubahan Handover OTI tersimpan';
+         this.toastOpen = true;
+         if (this.toastTimer) clearTimeout(this.toastTimer);
+         this.toastTimer = setTimeout(() => { this.toastOpen = false; }, 3200);
+       }
+     }"
+     @htmx:before-request.window="if ($event.detail.elt && $event.detail.elt.closest('#workspace-handover-oti')) { isLoading = true; }"
+     @htmx:after-request.window="isLoading = false"
+     @htmx:response-error.window="isLoading = false; showToast('Gagal memproses permintaan ke server')"
+     @workspace-toast.window="showToast($event.detail && $event.detail.message ? $event.detail.message : 'Berhasil diperbarui')"
+     @keydown.window.escape="detailOpen = false; drawerOpen = false; deleteOpen = false"
+     class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-section flex flex-col gap-gutter-lg">
+
+  <!-- 1. Clean Page Header -->
+<header class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+    <div>
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-1 tabular-nums">
+        Directory &amp; Notes · {{ ho.today_label }}
+      </span>
+      <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface">
+        Handover OTI
+      </h1>
+    </div>
+
+    <div role="group" aria-label="Aksi halaman" class="{{ workspace_toolbar }}">
+      <a :href="exportHref()"
+         href="/workspace/directory-notes/handover/export.xlsx"
+         hx-boost="false"
+         title="Download Excel"
+         class="{{ workspace_toolbar_export }}">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
+        <span>Excel</span>
+      </a>
+
+      {% if can_edit %}
+      <button type="button"
+              @click="openCreate()"
+              class="{{ workspace_toolbar_primary }}">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+        <span>Catat Handover</span>
+      </button>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- 2. Ringkas 1-Bar Search + Strictly 2 Filters (Aplikasi & Jalur Dokumen Aplikasi) -->
+  <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+    <div class="relative w-full sm:w-80">
+      <span class="material-symbols-outlined text-label-lg text-slate absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+      <input type="search"
+             x-model="q"
+             @input.debounce.300ms="refreshHandover(true)"
+             @keydown.enter.prevent="refreshHandover(true)"
+             placeholder="Cari dokumen, UIC, keterangan..."
+             aria-label="Cari dokumen handover"
+             class="w-full pl-9 pr-4 py-1.5 rounded-full border border-border bg-surface focus:border-primary focus:ring-primary/20 font-body text-label-md text-on-surface placeholder:text-slate">
+    </div>
+
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <select x-model="app"
+              @change="refreshHandover(true)"
+              aria-label="Filter Aplikasi Handover OTI"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[210px]">
+        <template x-for="opt in appFilters" :key="'app-opt-' + opt">
+          <option :value="opt" x-text="opt === 'Semua' ? 'Semua Aplikasi' : opt"></option>
+        </template>
+      </select>
+
+      <select x-model="jalur"
+              @change="refreshHandover(true)"
+              aria-label="Filter Jalur Dokumen Aplikasi"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[230px]">
+        <template x-for="pair in jalurFilters" :key="'jalur-opt-' + pair[0]">
+          <option :value="pair[0]" x-text="pair[1]"></option>
+        </template>
+      </select>
+
+      <button type="button"
+              x-show="hasActiveFilters()"
+              x-cloak
+              @click="resetFilters()"
+              class="font-label text-label-md text-primary-hover hover:text-ink shrink-0 transition-colors">
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. HTMX Swappable Card Grid + Loading Overlay -->
+  <div class="relative">
+    <div x-show="isLoading"
+         x-cloak
+         x-transition.opacity.duration.150ms
+         class="absolute inset-0 z-20 rounded-xl bg-canvas/70 backdrop-blur-[1px] flex items-start justify-center pt-14"
+         role="status"
+         aria-live="polite">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border shadow-md font-label text-label-md text-on-surface">
+        <span class="material-symbols-outlined text-label-lg text-primary animate-spin" aria-hidden="true">progress_activity</span>
+        <span>Menarik data Google Sheets...</span>
+      </div>
+    </div>
+    {% include "partials/workspace_handover_content.html" %}
+  </div>
+
+  <!-- Detail Inspector Slide-Over Drawer (11 Sheet Columns) -->
+  <div x-show="detailOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="ho-detail-title">
+    <div @click="detailOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div x-show="detailOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-2xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover"
+                x-text="detailRow ? ((detailRow.aplikasi || '-') + ' · ' + (detailRow.jalur_short || '-')) : ''"></span>
+          <h2 id="ho-detail-title" class="font-title text-title-md text-on-surface mt-0.5 text-pretty"
+              x-text="detailRow ? (detailRow.nama_dokumen || 'Detail Dokumen Handover') : ''"></h2>
+        </div>
+        <button type="button" @click="detailOpen = false" aria-label="Tutup detail"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <template x-if="detailRow">
+        <div class="flex flex-col gap-gutter-md">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-gutter-sm rounded-xl bg-canvas border border-border p-3 text-xs">
+            <div><span class="font-label text-slate uppercase block">Aplikasi</span><span class="font-semibold text-on-surface" x-text="detailRow.aplikasi || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">UIC</span><span class="font-semibold text-on-surface" x-text="detailRow.uic || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">progress 7 April</span><span class="font-semibold text-primary-hover" x-text="detailRow.progress_7_april || '-'"></span></div>
+            <div class="col-span-2 sm:col-span-3"><span class="font-label text-slate uppercase block">Dokumen Handover Aplikasi</span><span class="font-medium text-on-surface" x-text="detailRow.dokumen_handover || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">ISP-PPO (Sudah/belum)</span><span class="font-semibold text-on-surface" x-text="detailRow.isp_ppo || 'Belum Diisi'"></span></div>
+            <div><span class="font-label text-slate uppercase block">Tgl Diserahkan</span><span class="tabular-nums text-on-surface" x-text="detailRow.tgl_diserahkan_display || '—'"></span></div>
+            <div><span class="font-label text-slate uppercase block">W4 Maret</span><span class="text-on-surface" x-text="detailRow.w4_maret || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">APP/SVM (Sudah/belum)</span><span class="font-semibold text-on-surface" x-text="detailRow.app_svm || 'Belum Diisi'"></span></div>
+            <div class="col-span-2"><span class="font-label text-slate uppercase block">Tgl Diterima</span><span class="tabular-nums text-on-surface" x-text="detailRow.tgl_diterima_display || '—'"></span></div>
+          </div>
+
+          <div class="rounded-xl bg-canvas border border-border p-4 text-xs space-y-1">
+            <span class="font-label text-slate uppercase block">Keterangan</span>
+            <p class="font-body text-charcoal whitespace-pre-line leading-relaxed" x-text="detailRow.keterangan || '-'"></p>
+          </div>
+        </div>
+      </template>
+
+      {% if can_edit %}
+      <div class="flex items-center justify-end gap-gutter-sm pt-2 border-t border-border">
+        <button type="button" @click="openEdit(detailRow)"
+                class="inline-flex items-center gap-1.5 rounded-full bg-primary hover:bg-primary-hover text-on-ink px-4 py-1.5 font-label text-label-md">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+          <span>Edit Dokumen Ini</span>
+        </button>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if can_edit %}
+  <datalist id="ho-app-list">
+    <template x-for="itemApp in appOptions" :key="'dl-app-' + itemApp">
+      <option :value="itemApp"></option>
+    </template>
+  </datalist>
+  <datalist id="ho-jalur-list">
+    <template x-for="itemJalur in jalurChoices" :key="'dl-jalur-' + itemJalur">
+      <option :value="itemJalur"></option>
+    </template>
+  </datalist>
+  <datalist id="ho-uic-list">
+    <template x-for="itemUic in uicOptions" :key="'dl-uic-' + itemUic">
+      <option :value="itemUic"></option>
+    </template>
+  </datalist>
+
+  <!-- Slide-Over Drawer: Tambah / Edit Dokumen Handover OTI -->
+  <div x-show="drawerOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="ho-drawer-title">
+    <div @click="drawerOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+
+    <div x-show="drawerOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover">Sheet Handover Terstruktur</span>
+          <h2 id="ho-drawer-title" class="font-title text-title-lg text-on-surface"
+              x-text="drawerMode === 'edit' ? 'Edit Dokumen Handover' : 'Catat Dokumen Handover'"></h2>
+        </div>
+        <button type="button" @click="drawerOpen = false" aria-label="Tutup form"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <form hx-post="/workspace/directory-notes/handover"
+            hx-target="#handover-live-region"
+            hx-swap="outerHTML"
+            hx-indicator="#ho-save-spin"
+            @htmx:after-request="if($event.detail.successful){ drawerOpen = false; }"
+            class="flex flex-col gap-gutter-md">
+        <input type="hidden" name="row_number" :value="form.row_number">
+        <input type="hidden" name="item_id" :value="form.item_id">
+        <input type="hidden" name="active_app" :value="app">
+        <input type="hidden" name="active_jalur" :value="jalur">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+          <div>
+            <label for="ho-app" class="block font-label text-label-md text-on-surface mb-1">Aplikasi</label>
+            <input id="ho-app" type="text" list="ho-app-list" name="aplikasi" x-model="form.aplikasi" required
+                   placeholder="GB Online"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="ho-uic" class="block font-label text-label-md text-on-surface mb-1">UIC</label>
+            <input id="ho-uic" type="text" list="ho-uic-list" name="uic" x-model="form.uic" placeholder="STI-QAO / STI-IEA / MTI/DGL"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div>
+          <label for="ho-jalur" class="block font-label text-label-md text-on-surface mb-1">Dokumen Handover Aplikasi</label>
+          <input id="ho-jalur" type="text" list="ho-jalur-list" name="dokumen_handover" x-model="form.dokumen_handover" required
+                 placeholder="Dokumen Handover aplikasi ke OTI (APP)"
+                 class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+        </div>
+
+        <div>
+          <label for="ho-doc" class="block font-label text-label-md text-on-surface mb-1">Nama Dokumen</label>
+          <textarea id="ho-doc" name="nama_dokumen" rows="2" x-model="form.nama_dokumen" required
+                    placeholder="Contoh: Prosedur Operasional Aplikasi"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm pt-2 border-t border-border">
+          <div>
+            <label for="ho-isp" class="block font-label text-label-md text-on-surface mb-1">ISP-PPO (Sudah/belum)</label>
+            <select id="ho-isp" name="isp_ppo" x-model="form.isp_ppo"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+              <option value="">Belum Diisi</option>
+              <option value="Sudah">Sudah</option>
+              <option value="Belum">Belum</option>
+            </select>
+          </div>
+          <div>
+            <label for="ho-tgl-dis" class="block font-label text-label-md text-on-surface mb-1">Tgl Diserahkan</label>
+            <input id="ho-tgl-dis"
+                   :type="(!form.tgl_diserahkan || /^\d{4}-\d{2}-\d{2}/.test(form.tgl_diserahkan)) ? 'date' : 'text'"
+                   name="tgl_diserahkan" x-model="form.tgl_diserahkan"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="ho-appsvm" class="block font-label text-label-md text-on-surface mb-1">APP/SVM (Sudah/belum)</label>
+            <select id="ho-appsvm" name="app_svm" x-model="form.app_svm"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+              <option value="">Belum Diisi</option>
+              <option value="Sudah">Sudah</option>
+              <option value="Belum">Belum</option>
+            </select>
+          </div>
+          <div>
+            <label for="ho-tgl-dit" class="block font-label text-label-md text-on-surface mb-1">Tgl Diterima</label>
+            <input id="ho-tgl-dit"
+                   :type="(!form.tgl_diterima || /^\d{4}-\d{2}-\d{2}/.test(form.tgl_diterima)) ? 'date' : 'text'"
+                   name="tgl_diterima" x-model="form.tgl_diterima"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm pt-2 border-t border-border">
+          <div>
+            <label for="ho-w4" class="block font-label text-label-md text-on-surface mb-1">W4 Maret</label>
+            <input id="ho-w4" type="text" name="w4_maret" x-model="form.w4_maret" placeholder="Verifikasi OTI / Review IEA"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="ho-prog" class="block font-label text-label-md text-primary-hover mb-1">progress 7 April</label>
+            <input id="ho-prog" type="text" name="progress_7_april" x-model="form.progress_7_april" placeholder="Done · Signed / Menunggu Sign-off"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div>
+          <label for="ho-ket" class="block font-label text-label-md text-on-surface mb-1">Keterangan</label>
+          <textarea id="ho-ket" name="keterangan" rows="2" x-model="form.keterangan"
+                    placeholder="Catatan progres atau status serah terima dokumen..."
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+          <button type="button" @click="drawerOpen = false"
+                  class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal">Batal</button>
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md shadow-sm disabled:opacity-60">
+            <span x-text="drawerMode === 'edit' ? 'Simpan Perubahan' : 'Simpan ke Sheet'">Simpan ke Sheet</span>
+            <span id="ho-save-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Hapus Dokumen Handover OTI -->
+  <div x-show="deleteOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md" role="dialog" aria-modal="true">
+    <div @click="deleteOpen = false" class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full max-w-md bg-surface rounded-xl border border-border shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+      <div>
+        <span class="font-label text-label-sm uppercase text-danger">Konfirmasi Hapus</span>
+        <h3 class="font-title text-title-md text-on-surface mt-1">Hapus dokumen Handover OTI ini?</h3>
+        <p class="font-body text-label-md text-slate mt-1"
+           x-text="deleteTarget ? ((deleteTarget.aplikasi || '-') + ' · ' + (deleteTarget.nama_dokumen || '-')) : ''"></p>
+      </div>
+      <form hx-post="/workspace/directory-notes/handover/delete"
+            hx-target="#handover-live-region"
+            hx-swap="outerHTML"
+            @htmx:after-request="if($event.detail.successful){ deleteOpen = false; }"
+            class="flex items-center justify-end gap-gutter-sm">
+        <input type="hidden" name="row_number" :value="deleteTarget ? (deleteTarget.rowNumber || 0) : 0">
+        <input type="hidden" name="item_id" :value="deleteTarget ? (deleteTarget.id || '') : ''">
+        <input type="hidden" name="active_app" :value="app">
+        <input type="hidden" name="active_jalur" :value="jalur">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+        <button type="button" @click="deleteOpen = false" class="px-4 py-1.5 rounded-full border border-border bg-canvas font-label text-label-md text-charcoal">Batal</button>
+        <button type="submit" class="px-4 py-1.5 rounded-full bg-danger hover:bg-danger/90 text-on-ink font-label text-label-md">Hapus Dokumen</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Dark Pill Toast Notification -->
+  <div x-show="toastOpen"
+       x-cloak
+       x-transition.opacity.duration.200ms
+       class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-2.5 rounded-full bg-ink text-on-ink shadow-xl flex items-center gap-gutter-sm font-label text-label-md"
+       role="status"
+       aria-live="polite">
+    <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">check_circle</span>
+    <span x-text="toastMsg"></span>
+  </div>
+</div>
+{% endblock %}

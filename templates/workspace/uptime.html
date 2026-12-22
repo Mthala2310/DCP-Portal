@@ -1,0 +1,1046 @@
+{% extends "base.html" %}
+
+{% block title %}Maximize Uptime — Workspace DCP Portal{% endblock %}
+
+{% block content %}
+<script id="uptime-init" type="application/json">{{ {
+  "active_tab": up.active_tab,
+  "is_catatan_tab": up.is_catatan_tab,
+  "active_kategori": up.active_kategori,
+  "categories": up.categories,
+  "subcats_by_cat": up.subcats_by_cat,
+  "active_subcats": up.active_subcats,
+  "app": up.filters.app,
+  "existing": up.filters.existing,
+  "q": up.filters.q,
+  "page": up.notes_page,
+  "today_iso": up.today_iso,
+  "catatan_tab_key": up.catatan_tab_key,
+  "app_options": up.app_options,
+  "pic_options": up.pic_options,
+  "existing_options": up.existing_options
+} | tojson }}</script>
+
+<div id="workspace-maximize-uptime"
+     x-data="{
+       tab: '',
+       catatanKey: '__catatan__',
+       categories: [],
+       subcatsByCat: {},
+       openSubs: {},
+       app: 'Semua',
+       existing: 'Semua',
+       q: '',
+       page: 1,
+       todayIso: '',
+       appOptions: [],
+       picOptions: [],
+       existingOptions: [],
+       isLoading: false,
+       detailOpen: false,
+       detailRow: null,
+       uptimeDrawerOpen: false,
+       uptimeDrawerMode: 'create',
+       form: {
+         row_number: 0,
+         item_id: '',
+         tanggal: '',
+         kategori: '',
+         sub_kategori: '',
+         no: '',
+         aplikasi: '',
+         nama_aktifitas: '',
+         pic: '',
+         target: '',
+         plan: '',
+         existing: '',
+         keterangan: '',
+         w2_maret: '',
+         w3_maret: '',
+         w4_maret: '',
+         progress_7_april: ''
+       },
+       deleteOpen: false,
+       deleteTarget: null,
+       subCatModalOpen: false,
+       subCatMode: 'create',
+       subForm: {
+         kategori: '',
+         sub_kategori: '',
+         old_sub_kategori: '',
+         aplikasi: '',
+         nama_aktifitas: '',
+         pic: '',
+         target: '',
+         plan: '',
+         existing: '',
+         keterangan: ''
+       },
+       deleteSubCatOpen: false,
+       deleteSubCatTarget: null,
+       noteDetailOpen: false,
+       noteDetailRow: null,
+       noteDrawerOpen: false,
+       noteDrawerMode: 'create',
+       noteForm: {
+         row_number: 0,
+         item_id: '',
+         tanggal: '',
+         nama_catatan: '',
+         link: '',
+         link_url: '',
+         isi_catatan: ''
+       },
+       noteDeleteOpen: false,
+       noteDeleteTarget: null,
+       toastOpen: false,
+       toastMsg: '',
+       toastTimer: null,
+       init() {
+         try {
+           const cfg = JSON.parse(document.getElementById('uptime-init').textContent);
+           this.catatanKey = cfg.catatan_tab_key || '__catatan__';
+           this.tab = cfg.active_tab || '';
+           this.categories = cfg.categories || [];
+           this.subcatsByCat = cfg.subcats_by_cat || {};
+           this.app = cfg.app || 'Semua';
+           this.existing = cfg.existing || 'Semua';
+           this.q = cfg.q || '';
+           this.page = Number(cfg.page || 1);
+           this.todayIso = cfg.today_iso || '';
+           this.appOptions = cfg.app_options || [];
+           this.picOptions = cfg.pic_options || [];
+           this.existingOptions = cfg.existing_options || [];
+           this.seedDefaultOpenSub(cfg.active_subcats || []);
+         } catch (e) {}
+       },
+       seedDefaultOpenSub(subList) {
+         if (Array.isArray(subList) && subList.length > 0 && Object.keys(this.openSubs).length === 0) {
+           this.openSubs[subList[0]] = true;
+         }
+       },
+       syncMeta() {
+         try {
+           const el = document.getElementById('uptime-meta-payload');
+           if (!el) return;
+           const meta = JSON.parse(el.textContent);
+           if (meta.active_tab) this.tab = meta.active_tab;
+           if (Array.isArray(meta.categories)) this.categories = meta.categories;
+           if (meta.subcats_by_cat) this.subcatsByCat = meta.subcats_by_cat;
+           if (Array.isArray(meta.app_options)) this.appOptions = meta.app_options;
+           if (Array.isArray(meta.pic_options)) this.picOptions = meta.pic_options;
+           if (Array.isArray(meta.existing_options)) this.existingOptions = meta.existing_options;
+           if (meta.page) this.page = Number(meta.page);
+           const activeList = Array.isArray(meta.active_subcats) ? meta.active_subcats : [];
+           if (activeList.length > 0 && !activeList.some((s) => this.openSubs[s])) {
+             this.openSubs[activeList[0]] = true;
+           }
+         } catch (e) {}
+       },
+       isCatatan() {
+         return this.tab === this.catatanKey;
+       },
+       subcatsForFormCategory() {
+         const kat = (this.form.kategori || '').trim();
+         if (!kat) return [];
+         for (const key of Object.keys(this.subcatsByCat || {})) {
+           if (key.toLowerCase() === kat.toLowerCase()) {
+             return this.subcatsByCat[key] || [];
+           }
+         }
+         return [];
+       },
+       toggleSub(subName) {
+         if (!subName) return;
+         this.openSubs[subName] = !this.isSubOpen(subName);
+       },
+       isSubOpen(subName) {
+         if (this.hasActiveFilters()) return true;
+         return Boolean(this.openSubs[subName]);
+       },
+       hasActiveFilters() {
+         return (!this.isCatatan() && (this.app !== 'Semua' || this.existing !== 'Semua')) || (this.q && this.q.trim() !== '');
+       },
+       switchTab(targetTab) {
+         this.tab = targetTab;
+         this.page = 1;
+         this.openSubs = {};
+         this.refreshUptime(true);
+       },
+       refreshUptime(resetPage = true) {
+         if (resetPage) this.page = 1;
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('GET', '/workspace/partials/uptime', {
+             target: '#uptime-live-region',
+             swap: 'outerHTML',
+             values: {
+               tab: this.tab,
+               app: this.app,
+               existing: this.existing,
+               q: this.q,
+               page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       resetFilters() {
+         this.app = 'Semua';
+         this.existing = 'Semua';
+         this.q = '';
+         this.refreshUptime(true);
+       },
+       goToNotePage(p) {
+         this.page = Number(p || 1);
+         this.refreshUptime(false);
+       },
+       exportHref() {
+         const params = new URLSearchParams({
+           tab: this.tab,
+           app: this.app,
+           existing: this.existing,
+           q: this.q
+         });
+         return '/workspace/system-health/uptime/export.xlsx?' + params.toString();
+       },
+       openPrimaryCreate() {
+         if (this.isCatatan()) {
+           this.openCreateNote();
+         } else {
+           const activeList = this.subcatsByCat[this.tab] || [];
+           this.openCreateForSubCat(this.tab || this.categories[0] || 'Monitor Application Health', activeList[0] || '');
+         }
+       },
+       openDetail(row) {
+         if (!row) return;
+         this.detailRow = row;
+         this.detailOpen = true;
+       },
+       openCreateForSubCat(kat, sub) {
+         this.uptimeDrawerMode = 'create';
+         this.form = {
+           row_number: 0,
+           item_id: '',
+           tanggal: this.todayIso,
+           kategori: kat || this.tab || (this.categories[0] || 'Monitor Application Health'),
+           sub_kategori: sub || '',
+           no: '',
+           aplikasi: '',
+           nama_aktifitas: '',
+           pic: '',
+           target: '',
+           plan: '',
+           existing: '',
+           keterangan: '',
+           w2_maret: '',
+           w3_maret: '',
+           w4_maret: '',
+           progress_7_april: ''
+         };
+         this.uptimeDrawerOpen = true;
+       },
+       openEdit(row) {
+         if (!row) return;
+         this.detailOpen = false;
+         this.uptimeDrawerMode = 'edit';
+         this.form = {
+           row_number: Number(row.rowNumber || 0),
+           item_id: row.id || '',
+           tanggal: row.tanggal || this.todayIso,
+           kategori: row.kategori || '',
+           sub_kategori: row.sub_kategori || '',
+           no: row.no !== undefined && row.no !== null ? String(row.no) : '',
+           aplikasi: row.aplikasi || '',
+           nama_aktifitas: row.nama_aktifitas || '',
+           pic: row.pic || '',
+           target: row.target || '',
+           plan: row.plan || '',
+           existing: row.existing || '',
+           keterangan: row.keterangan || '',
+           w2_maret: row.w2_maret || '',
+           w3_maret: row.w3_maret || '',
+           w4_maret: row.w4_maret || '',
+           progress_7_april: row.progress_7_april || ''
+         };
+         this.uptimeDrawerOpen = true;
+       },
+       promptDelete(row) {
+         if (!row) return;
+         this.deleteTarget = row;
+         this.deleteOpen = true;
+       },
+       openCreateSubCat() {
+         this.subCatMode = 'create';
+         this.subForm = {
+           kategori: (!this.isCatatan() && this.tab) ? this.tab : (this.categories[0] || 'Monitor Application Health'),
+           sub_kategori: '',
+           old_sub_kategori: '',
+           aplikasi: '',
+           nama_aktifitas: '',
+           pic: '',
+           target: '',
+           plan: '',
+           existing: '',
+           keterangan: ''
+         };
+         this.subCatModalOpen = true;
+       },
+       openRenameSubCat(kat, sub) {
+         this.subCatMode = 'rename';
+         this.subForm = {
+           kategori: kat || '',
+           sub_kategori: sub || '',
+           old_sub_kategori: sub || '',
+           aplikasi: '',
+           nama_aktifitas: '',
+           pic: '',
+           target: '',
+           plan: '',
+           existing: '',
+           keterangan: ''
+         };
+         this.subCatModalOpen = true;
+       },
+       promptDeleteSubCat(kat, sub, totalCount) {
+         this.deleteSubCatTarget = { kategori: kat || '', sub_kategori: sub || '', total_count: Number(totalCount || 0) };
+         this.deleteSubCatOpen = true;
+       },
+       openNoteDetail(note) {
+         if (!note) return;
+         this.noteDetailRow = note;
+         this.noteDetailOpen = true;
+       },
+       openCreateNote() {
+         this.noteDrawerMode = 'create';
+         this.noteForm = {
+           row_number: 0,
+           item_id: '',
+           tanggal: this.todayIso,
+           nama_catatan: '',
+           link: '',
+           link_url: '',
+           isi_catatan: ''
+         };
+         this.noteDrawerOpen = true;
+       },
+       openEditNote(note) {
+         if (!note) return;
+         this.noteDetailOpen = false;
+         this.noteDrawerMode = 'edit';
+         this.noteForm = {
+           row_number: Number(note.rowNumber || 0),
+           item_id: note.id || '',
+           tanggal: note.tanggal || this.todayIso,
+           nama_catatan: note.nama_catatan || '',
+           link: note.link || '',
+           link_url: note.link_url || '',
+           isi_catatan: note.isi_catatan || ''
+         };
+         this.noteDrawerOpen = true;
+       },
+       promptDeleteNote(note) {
+         if (!note) return;
+         this.noteDeleteTarget = note;
+         this.noteDeleteOpen = true;
+       },
+       showToast(msg) {
+         this.toastMsg = msg || 'Perubahan Maximize Uptime tersimpan';
+         this.toastOpen = true;
+         if (this.toastTimer) clearTimeout(this.toastTimer);
+         this.toastTimer = setTimeout(() => { this.toastOpen = false; }, 3200);
+       }
+     }"
+     @htmx:before-request.window="if ($event.detail.elt && $event.detail.elt.closest('#workspace-maximize-uptime')) { isLoading = true; }"
+     @htmx:after-request.window="isLoading = false"
+     @htmx:response-error.window="isLoading = false; showToast('Gagal memproses permintaan ke server')"
+     @workspace-toast.window="showToast($event.detail && $event.detail.message ? $event.detail.message : 'Berhasil diperbarui')"
+     @keydown.window.escape="detailOpen = false; uptimeDrawerOpen = false; deleteOpen = false; subCatModalOpen = false; deleteSubCatOpen = false; noteDetailOpen = false; noteDrawerOpen = false; noteDeleteOpen = false"
+     class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-section flex flex-col gap-gutter-lg">
+
+  <!-- 1. Clean Page Header + Compact Right Toolbar -->
+<header class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+    <div>
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-1 tabular-nums">
+        System Health · {{ up.today_label }}
+      </span>
+      <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface">
+        Maximize Uptime
+      </h1>
+    </div>
+
+    <div role="group" aria-label="Aksi halaman" class="{{ workspace_toolbar }}">
+      <a :href="exportHref()"
+         href="/workspace/system-health/uptime/export.xlsx"
+         hx-boost="false"
+         title="Download Excel"
+         class="{{ workspace_toolbar_export }}">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
+        <span>Excel</span>
+      </a>
+
+      {% if can_edit %}
+      <button type="button"
+              @click="openPrimaryCreate()"
+              class="{{ workspace_toolbar_primary }}">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+        <span x-text="isCatatan() ? 'Tambah Catatan' : 'Tambah Aktifitas'">Tambah Aktifitas</span>
+      </button>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- 2. Kategori Tabs & Search Toolbar (Tanpa filter dropdown Aplikasi/Existing) -->
+  <div class="flex flex-col gap-gutter-md">
+    <nav aria-label="Kategori Maximize Uptime dan Catatan" role="tablist" class="flex flex-wrap items-center gap-1.5">
+      <template x-for="cat in categories" :key="cat">
+        <button type="button"
+                role="tab"
+                :aria-selected="tab === cat"
+                @click="switchTab(cat)"
+                :class="tab === cat ? 'bg-ink text-on-ink font-semibold' : 'bg-surface border border-border text-charcoal hover:text-on-surface hover:bg-surface-subtle'"
+                class="px-3.5 py-1.5 rounded-full font-label text-label-md transition-colors"
+                x-text="cat"></button>
+      </template>
+
+      <button type="button"
+              role="tab"
+              :aria-selected="isCatatan()"
+              @click="switchTab(catatanKey)"
+              :class="isCatatan() ? 'bg-ink text-on-ink font-semibold' : 'bg-surface border border-border text-charcoal hover:text-on-surface hover:bg-surface-subtle'"
+              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-label text-label-md transition-colors">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">sticky_note_2</span>
+        <span>Catatan Uptime</span>
+      </button>
+    </nav>
+
+    <!-- Clean 1-Row Search Bar + Tambah Sub Kategori -->
+    <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+      <div class="flex flex-wrap items-center gap-gutter-sm w-full sm:w-auto">
+        <div class="relative w-full sm:w-80">
+          <span class="material-symbols-outlined text-label-lg text-slate absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+          <input type="search"
+                 x-model="q"
+                 @input.debounce.300ms="refreshUptime(true)"
+                 @keydown.enter.prevent="refreshUptime(true)"
+                 :placeholder="isCatatan() ? 'Cari nama catatan, isi, atau link...' : 'Cari aplikasi, aktifitas, PIC, plan...'"
+                 class="w-full pl-9 pr-4 py-1.5 rounded-full border border-border bg-surface focus:border-primary focus:ring-primary/20 font-body text-label-md text-on-surface placeholder:text-slate">
+        </div>
+
+        <button type="button"
+                x-show="hasActiveFilters()"
+                x-cloak
+                @click="resetFilters()"
+                class="font-label text-label-md text-primary-hover hover:text-ink shrink-0 transition-colors">
+          Reset
+        </button>
+      </div>
+
+      {% if can_edit %}
+      <button type="button"
+              x-show="!isCatatan()"
+              @click="openCreateSubCat()"
+              class="inline-flex items-center gap-1.5 rounded-full bg-surface border border-border hover:border-primary-hover text-on-surface px-3.5 py-1.5 font-label text-label-md transition-colors shrink-0">
+        <span class="material-symbols-outlined text-label-lg text-primary-hover" aria-hidden="true">create_new_folder</span>
+        <span>Tambah Sub Kategori</span>
+      </button>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 3. HTMX Swappable Accordions / Catatan Uptime Table + Loading Overlay -->
+  <div class="relative">
+    <div x-show="isLoading"
+         x-cloak
+         x-transition.opacity.duration.150ms
+         class="absolute inset-0 z-20 rounded-xl bg-canvas/70 backdrop-blur-[1px] flex items-start justify-center pt-14"
+         role="status"
+         aria-live="polite">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border shadow-md font-label text-label-md text-on-surface">
+        <span class="material-symbols-outlined text-label-lg text-primary animate-spin" aria-hidden="true">progress_activity</span>
+        <span>Menarik data Google Sheets...</span>
+      </div>
+    </div>
+    {% include "partials/workspace_uptime_content.html" %}
+  </div>
+
+  <!-- Detail & Timeline Mingguan Drawer (Uptime Terstruktur - 15 Kolom) -->
+  <div x-show="detailOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="up-detail-title">
+    <div @click="detailOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div x-show="detailOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-2xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover"
+                x-text="detailRow ? ((detailRow.kategori || '') + ' · ' + (detailRow.sub_kategori || '')) : ''"></span>
+          <h2 id="up-detail-title" class="font-title text-title-md text-on-surface mt-0.5"
+              x-text="detailRow ? ((detailRow.aplikasi || '-') + ' — ' + (detailRow.nama_aktifitas || 'Detail Uptime')) : ''"></h2>
+        </div>
+        <button type="button" @click="detailOpen = false" aria-label="Tutup detail"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <template x-if="detailRow">
+        <div class="flex flex-col gap-gutter-md">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-gutter-sm rounded-xl bg-canvas border border-border p-3 text-xs">
+            <div><span class="font-label text-slate uppercase block">Tanggal</span><span class="tabular-nums font-medium text-on-surface" x-text="detailRow.tanggal || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">No</span><span class="tabular-nums font-medium text-on-surface" x-text="detailRow.no || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">PIC</span><span class="font-semibold text-on-surface" x-text="detailRow.pic || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">Aplikasi</span><span class="font-semibold text-on-surface" x-text="detailRow.aplikasi || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">Existing</span><span class="font-semibold text-on-surface" x-text="detailRow.existing || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">Target</span><span class="font-medium text-on-surface" x-text="detailRow.target || '-'"></span></div>
+          </div>
+
+          <div class="rounded-xl bg-canvas border border-border p-4 text-xs space-y-2">
+            <div>
+              <span class="font-label text-slate uppercase block mb-0.5">Nama Aktifitas Maximaze Uptime</span>
+              <p class="font-medium text-on-surface whitespace-pre-line" x-text="detailRow.nama_aktifitas || '-'"></p>
+            </div>
+            <div>
+              <span class="font-label text-slate uppercase block mb-0.5">Plan</span>
+              <p class="font-body text-on-surface whitespace-pre-line" x-text="detailRow.plan || '-'"></p>
+            </div>
+            <div>
+              <span class="font-label text-slate uppercase block mb-0.5">Keterangan</span>
+              <p class="font-body text-charcoal whitespace-pre-line" x-text="detailRow.keterangan || '-'"></p>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-canvas border border-border p-4 text-xs space-y-2">
+            <span class="font-label text-slate uppercase block">Timeline Update Mingguan</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="rounded-lg bg-surface border border-border p-2.5">
+                <span class="font-label text-[11px] uppercase text-slate block">W2 Maret</span>
+                <span class="font-body text-on-surface" x-text="detailRow.w2_maret || '-'"></span>
+              </div>
+              <div class="rounded-lg bg-surface border border-border p-2.5">
+                <span class="font-label text-[11px] uppercase text-slate block">W3 Maret</span>
+                <span class="font-body text-on-surface" x-text="detailRow.w3_maret || '-'"></span>
+              </div>
+              <div class="rounded-lg bg-surface border border-border p-2.5">
+                <span class="font-label text-[11px] uppercase text-slate block">W4 Maret</span>
+                <span class="font-body text-on-surface" x-text="detailRow.w4_maret || '-'"></span>
+              </div>
+              <div class="rounded-lg bg-surface border border-border p-2.5">
+                <span class="font-label text-[11px] uppercase text-primary-hover block">progress 7 April</span>
+                <span class="font-body font-medium text-on-surface" x-text="detailRow.progress_7_april || '-'"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      {% if can_edit %}
+      <div class="flex items-center justify-end gap-gutter-sm pt-2 border-t border-border">
+        <button type="button" @click="openEdit(detailRow)"
+                class="inline-flex items-center gap-1.5 rounded-full bg-primary hover:bg-primary-hover text-on-ink px-4 py-1.5 font-label text-label-md">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+          <span>Edit Baris Ini</span>
+        </button>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Detail Catatan Uptime Drawer -->
+  <div x-show="noteDetailOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="note-detail-title">
+    <div @click="noteDetailOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div x-show="noteDetailOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-2xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover tabular-nums"
+                x-text="noteDetailRow ? ('Catatan Uptime · ' + (noteDetailRow.tanggal || '-')) : ''"></span>
+          <h2 id="note-detail-title" class="font-title text-title-md text-on-surface mt-0.5"
+              x-text="noteDetailRow ? (noteDetailRow.nama_catatan || 'Detail Catatan') : ''"></h2>
+        </div>
+        <button type="button" @click="noteDetailOpen = false" aria-label="Tutup catatan"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <template x-if="noteDetailRow">
+        <div class="flex flex-col gap-gutter-md">
+          <div class="rounded-xl bg-canvas border border-border p-4 text-xs space-y-1.5">
+            <span class="font-label text-slate uppercase block">Link Referensi</span>
+            <p class="font-body text-on-surface break-words" x-text="noteDetailRow.link || '-'"></p>
+            <template x-if="noteDetailRow.link_url">
+              <a :href="noteDetailRow.link_url"
+                 target="_blank"
+                 rel="noopener noreferrer"
+                 class="inline-flex items-center gap-1.5 mt-1 text-primary-hover hover:underline font-label font-semibold">
+                <span>Buka Tautan Dokumen</span>
+                <span class="material-symbols-outlined text-label-md" aria-hidden="true">open_in_new</span>
+              </a>
+            </template>
+          </div>
+          <div class="rounded-xl bg-canvas border border-border p-4 text-xs space-y-1.5">
+            <span class="font-label text-slate uppercase block">Isi Catatan</span>
+            <div class="font-body text-on-surface whitespace-pre-line leading-relaxed" x-text="noteDetailRow.isi_catatan || '-'"></div>
+          </div>
+        </div>
+      </template>
+
+      {% if can_edit %}
+      <div class="flex items-center justify-end gap-gutter-sm pt-2 border-t border-border">
+        <button type="button" @click="openEditNote(noteDetailRow)"
+                class="inline-flex items-center gap-1.5 rounded-full bg-primary hover:bg-primary-hover text-on-ink px-4 py-1.5 font-label text-label-md">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+          <span>Edit Catatan Ini</span>
+        </button>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if can_edit %}
+  <datalist id="up-kat-list">
+    <template x-for="k in categories" :key="k"><option :value="k"></option></template>
+  </datalist>
+  <datalist id="up-sub-list">
+    <template x-for="s in subcatsForFormCategory()" :key="s"><option :value="s"></option></template>
+  </datalist>
+  <datalist id="up-app-list">
+    <template x-for="a in appOptions" :key="a"><option :value="a"></option></template>
+  </datalist>
+  <datalist id="up-pic-list">
+    <template x-for="p in picOptions" :key="p"><option :value="p"></option></template>
+  </datalist>
+  <datalist id="up-existing-list">
+    <template x-for="e in existingOptions" :key="e"><option :value="e"></option></template>
+  </datalist>
+
+  <!-- Slide-Over Drawer: Tambah / Edit Baris Uptime Terstruktur -->
+  <div x-show="uptimeDrawerOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="up-drawer-title">
+    <div @click="uptimeDrawerOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div x-show="uptimeDrawerOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-2xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover">Sheet Uptime Terstruktur</span>
+          <h2 id="up-drawer-title" class="font-title text-title-lg text-on-surface"
+              x-text="uptimeDrawerMode === 'edit' ? 'Edit Item Maximize Uptime' : 'Tambah Item Maximize Uptime'"></h2>
+        </div>
+        <button type="button" @click="uptimeDrawerOpen = false" aria-label="Tutup form"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <form hx-post="/workspace/system-health/uptime"
+            hx-target="#uptime-live-region"
+            hx-swap="outerHTML"
+            hx-indicator="#up-save-spin"
+            hx-disabled-elt="find button[type='submit']"
+            @htmx:after-request="if($event.detail.successful){ if (form.sub_kategori) openSubs[form.sub_kategori] = true; uptimeDrawerOpen = false; }"
+            class="flex flex-col gap-gutter-md">
+        <input type="hidden" name="row_number" :value="form.row_number">
+        <input type="hidden" name="item_id" :value="form.item_id">
+        <input type="hidden" name="active_tab" :value="tab">
+        <input type="hidden" name="active_app" :value="app">
+        <input type="hidden" name="active_existing" :value="existing">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="up-kategori" class="block font-label text-label-md text-on-surface mb-1">Kategori</label>
+            <input id="up-kategori" type="text" list="up-kat-list" name="kategori" x-model="form.kategori"
+                   placeholder="Contoh: Monitor Application Health"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="up-subkategori" class="block font-label text-label-md text-on-surface mb-1">Sub Kategori</label>
+            <input id="up-subkategori" type="text" list="up-sub-list" name="sub_kategori" x-model="form.sub_kategori"
+                   placeholder="Contoh: 1. Network Monitoring"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+          <div>
+            <label for="up-tanggal" class="block font-label text-label-md text-on-surface mb-1">Tanggal</label>
+            <input id="up-tanggal"
+                   :type="(!form.tanggal || /^\d{4}-\d{2}-\d{2}/.test(form.tanggal)) ? 'date' : 'text'"
+                   name="tanggal" x-model="form.tanggal"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="up-no" class="block font-label text-label-md text-on-surface mb-1">No (Opsional)</label>
+            <input id="up-no" type="text" name="no" x-model="form.no" placeholder="Otomatis"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface tabular-nums">
+          </div>
+          <div>
+            <label for="up-aplikasi" class="block font-label text-label-md text-on-surface mb-1">Aplikasi</label>
+            <input id="up-aplikasi" type="text" list="up-app-list" name="aplikasi" x-model="form.aplikasi" placeholder="GB Online / Xpora / CXO"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div>
+          <label for="up-nama" class="block font-label text-label-md text-on-surface mb-1">Nama Aktifitas Maximaze Uptime</label>
+          <textarea id="up-nama" name="nama_aktifitas" rows="2" x-model="form.nama_aktifitas"
+                    placeholder="Aktifitas peningkatan uptime..."
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="up-pic" class="block font-label text-label-md text-on-surface mb-1">PIC</label>
+            <input id="up-pic" type="text" list="up-pic-list" name="pic" x-model="form.pic" placeholder="Haris / Candra / Iswanto"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="up-existing" class="block font-label text-label-md text-on-surface mb-1">Existing</label>
+            <input id="up-existing" type="text" list="up-existing-list" name="existing" x-model="form.existing" placeholder="PRTG / Manual / Belum ada"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="up-target" class="block font-label text-label-md text-on-surface mb-1">Target</label>
+            <input id="up-target" type="text" name="target" x-model="form.target" placeholder="Target pemantauan / availability"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="up-plan" class="block font-label text-label-md text-on-surface mb-1">Plan</label>
+            <input id="up-plan" type="text" name="plan" x-model="form.plan" placeholder="Rencana implementasi / fase"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div>
+          <label for="up-ket" class="block font-label text-label-md text-on-surface mb-1">Keterangan</label>
+          <textarea id="up-ket" name="keterangan" rows="2" x-model="form.keterangan"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md pt-2 border-t border-border">
+          <div>
+            <label for="up-w2" class="block font-label text-label-md text-on-surface mb-1">W2 Maret</label>
+            <input id="up-w2" type="text" name="w2_maret" x-model="form.w2_maret"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="up-w3" class="block font-label text-label-md text-on-surface mb-1">W3 Maret</label>
+            <input id="up-w3" type="text" name="w3_maret" x-model="form.w3_maret"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="up-w4" class="block font-label text-label-md text-on-surface mb-1">W4 Maret</label>
+            <input id="up-w4" type="text" name="w4_maret" x-model="form.w4_maret"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="up-7apr" class="block font-label text-label-md text-primary-hover mb-1">progress 7 April</label>
+            <input id="up-7apr" type="text" name="progress_7_april" x-model="form.progress_7_april"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+          <button type="button" @click="uptimeDrawerOpen = false"
+                  class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal">Batal</button>
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md shadow-sm disabled:opacity-60">
+            <span x-text="uptimeDrawerMode === 'edit' ? 'Simpan Perubahan' : 'Simpan ke Sheet'">Simpan ke Sheet</span>
+            <span id="up-save-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal / Drawer: Tambah / Rename Sub Kategori -->
+  <div x-show="subCatModalOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="subcat-modal-title">
+    <div @click="subCatModalOpen = false" class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full max-w-lg bg-surface rounded-xl border border-border shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover">Kelola Sub Kategori</span>
+          <h3 id="subcat-modal-title" class="font-title text-title-md text-on-surface"
+              x-text="subCatMode === 'rename' ? 'Edit Nama Sub Kategori' : 'Tambah Sub Kategori Baru'"></h3>
+        </div>
+        <button type="button" @click="subCatModalOpen = false" aria-label="Tutup modal"
+                class="w-8 h-8 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <form hx-post="/workspace/system-health/uptime/subcategory"
+            hx-target="#uptime-live-region"
+            hx-swap="outerHTML"
+            @htmx:after-request="if($event.detail.successful){ if (subForm.sub_kategori) openSubs[subForm.sub_kategori] = true; subCatModalOpen = false; }"
+            class="flex flex-col gap-gutter-md">
+        <input type="hidden" name="mode" :value="subCatMode">
+        <input type="hidden" name="old_sub_kategori" :value="subForm.old_sub_kategori">
+        <input type="hidden" name="active_app" :value="app">
+        <input type="hidden" name="active_existing" :value="existing">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+
+        <div>
+          <label for="sc-kategori" class="block font-label text-label-md text-on-surface mb-1">Kategori</label>
+          <input id="sc-kategori" type="text" list="up-kat-list" name="kategori" x-model="subForm.kategori"
+                 :readonly="subCatMode === 'rename'"
+                 class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface read-only:opacity-80">
+        </div>
+
+        <div>
+          <label for="sc-sub" class="block font-label text-label-md text-on-surface mb-1">Nama Sub Kategori</label>
+          <input id="sc-sub" type="text" name="sub_kategori" x-model="subForm.sub_kategori" required
+                 placeholder="Contoh: 4. Database Replication"
+                 class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+        </div>
+
+        <template x-if="subCatMode === 'create'">
+          <div class="rounded-lg bg-canvas border border-border p-3 space-y-2">
+            <span class="font-label text-[11px] uppercase text-slate block">Item Awal (Opsional — dapat ditambah nanti)</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input type="text" list="up-app-list" name="aplikasi" x-model="subForm.aplikasi" placeholder="Aplikasi (opsional)"
+                     class="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 font-body text-xs text-on-surface">
+              <input type="text" list="up-pic-list" name="pic" x-model="subForm.pic" placeholder="PIC (opsional)"
+                     class="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 font-body text-xs text-on-surface">
+            </div>
+            <input type="text" name="nama_aktifitas" x-model="subForm.nama_aktifitas" placeholder="Nama Aktifitas Uptime (opsional)"
+                   class="w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 font-body text-xs text-on-surface">
+          </div>
+        </template>
+
+        <div class="flex items-center justify-end gap-gutter-sm pt-2 border-t border-border">
+          <button type="button" @click="subCatModalOpen = false"
+                  class="px-4 py-1.5 rounded-full border border-border bg-canvas font-label text-label-md text-charcoal">Batal</button>
+          <button type="submit"
+                  class="px-4 py-1.5 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md"
+                  x-text="subCatMode === 'rename' ? 'Simpan Nama Baru' : 'Tambah Sub Kategori'"></button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Hapus Item Uptime -->
+  <div x-show="deleteOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md" role="dialog" aria-modal="true">
+    <div @click="deleteOpen = false" class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full max-w-md bg-surface rounded-xl border border-border shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+      <div>
+        <span class="font-label text-label-sm uppercase text-danger">Konfirmasi Hapus</span>
+        <h3 class="font-title text-title-md text-on-surface mt-1">Hapus item Maximize Uptime ini?</h3>
+        <p class="font-body text-label-md text-slate mt-1"
+           x-text="deleteTarget ? ((deleteTarget.aplikasi || '-') + ' · ' + (deleteTarget.nama_aktifitas || deleteTarget.sub_kategori || '-')) : ''"></p>
+      </div>
+      <form hx-post="/workspace/system-health/uptime/delete"
+            hx-target="#uptime-live-region"
+            hx-swap="outerHTML"
+            @htmx:after-request="if($event.detail.successful){ deleteOpen = false; }"
+            class="flex items-center justify-end gap-gutter-sm">
+        <input type="hidden" name="row_number" :value="deleteTarget ? (deleteTarget.rowNumber || 0) : 0">
+        <input type="hidden" name="item_id" :value="deleteTarget ? (deleteTarget.id || '') : ''">
+        <input type="hidden" name="active_tab" :value="tab">
+        <input type="hidden" name="active_app" :value="app">
+        <input type="hidden" name="active_existing" :value="existing">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+        <button type="button" @click="deleteOpen = false" class="px-4 py-1.5 rounded-full border border-border bg-canvas font-label text-label-md text-charcoal">Batal</button>
+        <button type="submit" class="px-4 py-1.5 rounded-full bg-danger hover:bg-danger/90 text-on-ink font-label text-label-md">Hapus Baris</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Hapus Sub Kategori -->
+  <div x-show="deleteSubCatOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md" role="dialog" aria-modal="true">
+    <div @click="deleteSubCatOpen = false" class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full max-w-md bg-surface rounded-xl border border-border shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+      <div>
+        <span class="font-label text-label-sm uppercase text-danger">Hapus Sub Kategori</span>
+        <h3 class="font-title text-title-md text-on-surface mt-1">Hapus sub-kategori &amp; seluruh barisnya?</h3>
+        <p class="font-body text-label-md text-slate mt-1"
+           x-text="deleteSubCatTarget ? (deleteSubCatTarget.sub_kategori + ' (' + deleteSubCatTarget.total_count + ' baris di ' + deleteSubCatTarget.kategori + ')') : ''"></p>
+      </div>
+      <form hx-post="/workspace/system-health/uptime/subcategory/delete"
+            hx-target="#uptime-live-region"
+            hx-swap="outerHTML"
+            @htmx:after-request="if($event.detail.successful){ deleteSubCatOpen = false; }"
+            class="flex items-center justify-end gap-gutter-sm">
+        <input type="hidden" name="kategori" :value="deleteSubCatTarget ? deleteSubCatTarget.kategori : ''">
+        <input type="hidden" name="sub_kategori" :value="deleteSubCatTarget ? deleteSubCatTarget.sub_kategori : ''">
+        <input type="hidden" name="active_app" :value="app">
+        <input type="hidden" name="active_existing" :value="existing">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+        <button type="button" @click="deleteSubCatOpen = false" class="px-4 py-1.5 rounded-full border border-border bg-canvas font-label text-label-md text-charcoal">Batal</button>
+        <button type="submit" class="px-4 py-1.5 rounded-full bg-danger hover:bg-danger/90 text-on-ink font-label text-label-md">Hapus Sub Kategori</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Slide-Over Drawer: Tambah / Edit Catatan Uptime -->
+  <div x-show="noteDrawerOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="note-drawer-title">
+    <div @click="noteDrawerOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div x-show="noteDrawerOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover">Sheet catatan uptime</span>
+          <h2 id="note-drawer-title" class="font-title text-title-lg text-on-surface"
+              x-text="noteDrawerMode === 'edit' ? 'Edit Catatan Uptime' : 'Tambah Catatan Uptime'"></h2>
+        </div>
+        <button type="button" @click="noteDrawerOpen = false" aria-label="Tutup form catatan"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <form hx-post="/workspace/system-health/uptime/catatan"
+            hx-target="#uptime-live-region"
+            hx-swap="outerHTML"
+            @htmx:after-request="if($event.detail.successful){ noteDrawerOpen = false; }"
+            class="flex flex-col gap-gutter-md">
+        <input type="hidden" name="row_number" :value="noteForm.row_number">
+        <input type="hidden" name="item_id" :value="noteForm.item_id">
+        <input type="hidden" name="active_tab" :value="tab">
+        <input type="hidden" name="active_app" :value="app">
+        <input type="hidden" name="active_existing" :value="existing">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+
+        <div>
+          <label for="cn-tanggal" class="block font-label text-label-md text-on-surface mb-1">Tanggal</label>
+          <input id="cn-tanggal"
+                 :type="(!noteForm.tanggal || /^\d{4}-\d{2}-\d{2}/.test(noteForm.tanggal)) ? 'date' : 'text'"
+                 name="tanggal" x-model="noteForm.tanggal"
+                 class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+        </div>
+
+        <div>
+          <label for="cn-nama" class="block font-label text-label-md text-on-surface mb-1">Nama Catatan</label>
+          <input id="cn-nama" type="text" name="nama_catatan" x-model="noteForm.nama_catatan"
+                 placeholder="Judul catatan atau best practice..."
+                 class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="cn-link" class="block font-label text-label-md text-on-surface mb-1">Link (Label Tautan)</label>
+            <input id="cn-link" type="text" name="link" x-model="noteForm.link" placeholder="Nama dokumen rujukan"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="cn-link-url" class="block font-label text-label-md text-on-surface mb-1">URL Tautan (HTTP/SharePoint)</label>
+            <input id="cn-link-url" type="url" name="link_url" x-model="noteForm.link_url" placeholder="https://..."
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div>
+          <label for="cn-isi" class="block font-label text-label-md text-on-surface mb-1">Isi Catatan</label>
+          <textarea id="cn-isi" name="isi_catatan" rows="6" x-model="noteForm.isi_catatan"
+                    placeholder="Isi catatan terstruktur..."
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+          <button type="button" @click="noteDrawerOpen = false" class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal">Batal</button>
+          <button type="submit" class="px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md shadow-sm">
+            Simpan Catatan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Hapus Catatan Uptime -->
+  <div x-show="noteDeleteOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md" role="dialog" aria-modal="true">
+    <div @click="noteDeleteOpen = false" class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full max-w-md bg-surface rounded-xl border border-border shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+      <div>
+        <span class="font-label text-label-sm uppercase text-danger">Hapus Catatan</span>
+        <h3 class="font-title text-title-md text-on-surface mt-1">Hapus catatan uptime ini?</h3>
+        <p class="font-body text-label-md text-slate mt-1"
+           x-text="noteDeleteTarget ? ((noteDeleteTarget.tanggal || '') + ' · ' + (noteDeleteTarget.nama_catatan || '-')) : ''"></p>
+      </div>
+      <form hx-post="/workspace/system-health/uptime/catatan/delete"
+            hx-target="#uptime-live-region"
+            hx-swap="outerHTML"
+            @htmx:after-request="if($event.detail.successful){ noteDeleteOpen = false; }"
+            class="flex items-center justify-end gap-gutter-sm">
+        <input type="hidden" name="row_number" :value="noteDeleteTarget ? (noteDeleteTarget.rowNumber || 0) : 0">
+        <input type="hidden" name="item_id" :value="noteDeleteTarget ? (noteDeleteTarget.id || '') : ''">
+        <input type="hidden" name="active_tab" :value="tab">
+        <input type="hidden" name="active_app" :value="app">
+        <input type="hidden" name="active_existing" :value="existing">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+        <button type="button" @click="noteDeleteOpen = false" class="px-4 py-1.5 rounded-full border border-border bg-canvas font-label text-label-md text-charcoal">Batal</button>
+        <button type="submit" class="px-4 py-1.5 rounded-full bg-danger hover:bg-danger/90 text-on-ink font-label text-label-md">Hapus Catatan</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Dark Pill Toast Notification -->
+  <div x-show="toastOpen"
+       x-cloak
+       x-transition.opacity.duration.200ms
+       class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-2.5 rounded-full bg-ink text-on-ink shadow-xl flex items-center gap-gutter-sm font-label text-label-md"
+       role="status"
+       aria-live="polite">
+    <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">check_circle</span>
+    <span x-text="toastMsg"></span>
+  </div>
+</div>
+{% endblock %}

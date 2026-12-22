@@ -1,0 +1,295 @@
+<div id="tickets-sla-live-region" class="flex flex-col gap-gutter-lg">
+  {% if ts.data_unavailable %}
+  <div role="status" class="rounded-xl bg-warning/10 border border-warning/30 px-4 py-3 text-sm text-charcoal">
+    <strong>Data Google Sheets belum tersedia.</strong> Periksa koneksi, lalu muat ulang data melalui navbar.
+  </div>
+  {% endif %}
+  <script id="tickets-sla-options-payload" type="application/json">{{ {
+    "section": ts.section,
+    "pic": ts.pic_filter_options,
+    "page": ts.page
+  } | tojson }}</script>
+
+  {% if ts['items'] %}
+  <!-- Desktop Table View (1-to-1 Code.gs readTicketsSheet_ / readSlaSheet_) -->
+  <div class="hidden md:block bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
+    <div class="px-4 py-2.5 bg-canvas/70 border-b border-border flex items-center justify-between text-xs text-slate">
+      <span>
+        {{ ts.section_label }} · {{ ts.selected_year_label }}{% if ts.selected_status != 'Semua' %} · {{ ts.selected_status }}{% endif %}{% if ts.selected_pic != 'Semua' %} · PIC: {{ ts.selected_pic }}{% endif %}
+      </span>
+      <span class="tabular-nums">
+        Menampilkan <strong class="font-semibold text-on-surface">{{ ts.page_offset + 1 }}–{{ ts.page_offset + (ts['items']|length) }}</strong> dari <strong class="font-semibold text-on-surface">{{ ts.total_rows }}</strong> baris
+      </span>
+    </div>
+
+    {% if ts.section == 'ticket' %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-border font-label text-label-sm uppercase text-slate">
+            <th class="py-3 px-3 w-12">No</th>
+            <th class="py-3 px-3 whitespace-nowrap">Tanggal Assign</th>
+            <th class="py-3 px-3 whitespace-nowrap">Tanggal Closed</th>
+            <th class="py-3 px-3 whitespace-nowrap">Age</th>
+            <th class="py-3 px-3 whitespace-nowrap">No Ticket</th>
+            <th class="py-3 px-3 min-w-[230px]">Nama Aktifitas</th>
+            <th class="py-3 px-3 min-w-[160px]">Layanan</th>
+            <th class="py-3 px-3 whitespace-nowrap">Status</th>
+            <th class="py-3 px-3 whitespace-nowrap">PIC</th>
+            <th class="py-3 px-3 min-w-[140px]">Keterangan</th>
+            {% if can_edit %}
+            <th class="py-3 px-3 whitespace-nowrap text-right">Aksi</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border font-body text-xs text-on-surface">
+          {% for item in ts['items'] %}
+          <tr class="hover:bg-surface-subtle/50 transition-colors align-top">
+            <td class="py-3 px-3 text-slate tabular-nums whitespace-nowrap">{{ ts.page_offset + loop.index }}</td>
+            <td class="py-3 px-3 whitespace-nowrap tabular-nums text-charcoal">{{ item.tanggal_assign }}</td>
+            <td class="py-3 px-3 whitespace-nowrap tabular-nums text-charcoal">{{ item.tanggal_closed or '-' }}</td>
+            <td class="py-3 px-3 whitespace-nowrap tabular-nums">
+              {% if item.age_days is not none %}
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full font-label font-semibold
+                           {% if item.age_days > 7 and item.status != 'Done' %}bg-danger/10 text-danger
+                           {% elif item.age_days >= 3 and item.status != 'Done' %}bg-warning/15 text-warning
+                           {% else %}bg-surface-subtle text-charcoal{% endif %}">
+                {{ item.age_days }} hr
+              </span>
+              {% else %}
+              <span class="text-slate">-</span>
+              {% endif %}
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap font-mono text-on-surface tabular-nums">{{ item.no_ticket }}</td>
+            <td class="py-3 px-3 font-medium text-on-surface text-pretty">{{ item.nama_aktifitas }}</td>
+            <td class="py-3 px-3 text-charcoal text-pretty">{{ item.layanan }}</td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              {% if can_edit %}
+              <select aria-label="Status Ticket"
+                      data-row-num="{{ item.row_number }}"
+                      data-id="{{ item.id }}"
+                      @change="toggleStatus('ticket', Number($el.dataset.rowNum), $el.dataset.id, $event.target.value)"
+                      class="rounded-full px-2.5 py-1 font-label text-xs font-semibold border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30
+                             {% if item.status == 'Done' %}bg-success/10 text-success border-success/30
+                             {% else %}bg-warning/15 text-warning border-warning/40{% endif %}">
+                {% for st_opt in status_options %}
+                <option value="{{ st_opt }}" class="bg-surface text-on-surface" {% if item.status == st_opt %}selected{% endif %}>{{ st_opt }}</option>
+                {% endfor %}
+              </select>
+              {% else %}
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-label font-semibold
+                           {% if item.status == 'Done' %}bg-success/10 text-success{% else %}bg-warning/15 text-warning{% endif %}">{{ item.status }}</span>
+              {% endif %}
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap text-charcoal">{{ item.pic }}</td>
+            <td class="py-3 px-3 text-slate text-pretty max-w-xs">{{ item.keterangan }}</td>
+            {% if can_edit %}
+            <td class="py-3 px-3 whitespace-nowrap text-right">
+              <div class="inline-flex items-center justify-end gap-1">
+                <button type="button"
+                        data-row="{{ item | tojson | forceescape }}"
+                        @click="openEdit('ticket', JSON.parse($el.dataset.row))"
+                        title="Edit tiket"
+                        aria-label="Edit tiket"
+                        class="w-7 h-7 rounded-full hover:bg-primary-tint text-charcoal hover:text-primary-hover inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+                </button>
+                <button type="button"
+                        data-row="{{ item | tojson | forceescape }}"
+                        @click="promptDelete('ticket', JSON.parse($el.dataset.row))"
+                        title="Hapus tiket"
+                        aria-label="Hapus tiket"
+                        class="w-7 h-7 rounded-full hover:bg-danger/10 text-slate hover:text-danger inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>
+                </button>
+              </div>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-border font-label text-label-sm uppercase text-slate">
+            <th class="py-3 px-3 w-12">No</th>
+            <th class="py-3 px-3 whitespace-nowrap">Tanggal</th>
+            <th class="py-3 px-3 min-w-[260px]">Nama Aktifitas</th>
+            <th class="py-3 px-3 whitespace-nowrap">Status</th>
+            <th class="py-3 px-3 whitespace-nowrap">Tanggal Done</th>
+            <th class="py-3 px-3 whitespace-nowrap">PIC</th>
+            <th class="py-3 px-3 min-w-[180px]">Keterangan</th>
+            {% if can_edit %}
+            <th class="py-3 px-3 whitespace-nowrap text-right">Aksi</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border font-body text-xs text-on-surface">
+          {% for item in ts['items'] %}
+          <tr class="hover:bg-surface-subtle/50 transition-colors align-top">
+            <td class="py-3 px-3 text-slate tabular-nums whitespace-nowrap">{{ ts.page_offset + loop.index }}</td>
+            <td class="py-3 px-3 whitespace-nowrap tabular-nums text-charcoal">{{ item.tanggal }}</td>
+            <td class="py-3 px-3 font-medium text-on-surface text-pretty">{{ item.nama_aktifitas }}</td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              {% if can_edit %}
+              <select aria-label="Status SLA"
+                      data-row-num="{{ item.row_number }}"
+                      data-id="{{ item.id }}"
+                      @change="toggleStatus('sla', Number($el.dataset.rowNum), $el.dataset.id, $event.target.value)"
+                      class="rounded-full px-2.5 py-1 font-label text-xs font-semibold border cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30
+                             {% if item.status == 'Done' %}bg-success/10 text-success border-success/30
+                             {% else %}bg-warning/15 text-warning border-warning/40{% endif %}">
+                {% for st_opt in status_options %}
+                <option value="{{ st_opt }}" class="bg-surface text-on-surface" {% if item.status == st_opt %}selected{% endif %}>{{ st_opt }}</option>
+                {% endfor %}
+              </select>
+              {% else %}
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-label font-semibold
+                           {% if item.status == 'Done' %}bg-success/10 text-success{% else %}bg-warning/15 text-warning{% endif %}">{{ item.status }}</span>
+              {% endif %}
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap tabular-nums text-charcoal">{{ item.tanggal_done or '-' }}</td>
+            <td class="py-3 px-3 whitespace-nowrap text-charcoal">{{ item.pic }}</td>
+            <td class="py-3 px-3 text-slate text-pretty max-w-xs">{{ item.keterangan }}</td>
+            {% if can_edit %}
+            <td class="py-3 px-3 whitespace-nowrap text-right">
+              <div class="inline-flex items-center justify-end gap-1">
+                <button type="button"
+                        data-row="{{ item | tojson | forceescape }}"
+                        @click="openEdit('sla', JSON.parse($el.dataset.row))"
+                        title="Edit item SLA"
+                        aria-label="Edit SLA"
+                        class="w-7 h-7 rounded-full hover:bg-primary-tint text-charcoal hover:text-primary-hover inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+                </button>
+                <button type="button"
+                        data-row="{{ item | tojson | forceescape }}"
+                        @click="promptDelete('sla', JSON.parse($el.dataset.row))"
+                        title="Hapus item SLA"
+                        aria-label="Hapus SLA"
+                        class="w-7 h-7 rounded-full hover:bg-danger/10 text-slate hover:text-danger inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>
+                </button>
+              </div>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    {% if ts.total_pages > 1 %}
+    <div class="px-4 py-3 bg-canvas/50 border-t border-border flex items-center justify-between gap-gutter-sm text-xs">
+      <span class="font-label text-slate tabular-nums">
+        Hal <strong class="text-on-surface font-semibold">{{ ts.page }}</strong> / {{ ts.total_pages }} · {{ ts.total_rows }} baris
+      </span>
+      <div class="flex items-center gap-1.5">
+        <button type="button"
+                {% if ts.page <= 1 %}disabled{% else %}@click="goToPage({{ ts.page - 1 }})"{% endif %}
+                class="inline-flex items-center gap-0.5 rounded-full border border-border bg-surface hover:bg-surface-subtle px-3 py-1 font-label text-charcoal transition-colors disabled:opacity-40 disabled:pointer-events-none">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_left</span>
+          <span>Prev</span>
+        </button>
+        <button type="button"
+                {% if ts.page >= ts.total_pages %}disabled{% else %}@click="goToPage({{ ts.page + 1 }})"{% endif %}
+                class="inline-flex items-center gap-0.5 rounded-full border border-border bg-surface hover:bg-surface-subtle px-3 py-1 font-label text-charcoal transition-colors disabled:opacity-40 disabled:pointer-events-none">
+          <span>Next</span>
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_right</span>
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Mobile Vertical Stacked Cards (Zero Horizontal Overflow) -->
+  <div class="md:hidden flex flex-col gap-gutter-sm">
+    {% for item in ts['items'] %}
+    <article class="bg-surface border border-border rounded-xl p-gutter-md flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-gutter-sm text-xs">
+        <span class="font-label text-slate tabular-nums">
+          {% if ts.section == 'ticket' %}
+          #{{ ts.page_offset + loop.index }} · {{ item.tanggal_assign }}{% if item.age_days is not none %} · {{ item.age_days }} hr{% endif %}
+          {% else %}
+          #{{ ts.page_offset + loop.index }} · {{ item.tanggal }}
+          {% endif %}
+        </span>
+
+        {% if can_edit %}
+        <select aria-label="Status mobile"
+                data-sec="{{ ts.section }}"
+                data-row-num="{{ item.row_number }}"
+                data-id="{{ item.id }}"
+                @change="toggleStatus($el.dataset.sec, Number($el.dataset.rowNum), $el.dataset.id, $event.target.value)"
+                class="rounded-full px-2 py-0.5 font-label text-xs font-semibold border cursor-pointer
+                       {% if item.status == 'Done' %}bg-success/10 text-success border-success/30
+                       {% else %}bg-warning/15 text-warning border-warning/40{% endif %}">
+          {% for st_opt in status_options %}
+          <option value="{{ st_opt }}" class="bg-surface text-on-surface" {% if item.status == st_opt %}selected{% endif %}>{{ st_opt }}</option>
+          {% endfor %}
+        </select>
+        {% else %}
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-label text-xs font-semibold
+                     {% if item.status == 'Done' %}bg-success/10 text-success{% else %}bg-warning/15 text-warning{% endif %}">{{ item.status }}</span>
+        {% endif %}
+      </div>
+
+      <div>
+        {% if ts.section == 'ticket' %}
+        <div class="text-xs font-mono text-primary-hover tabular-nums">{{ item.no_ticket }} · {{ item.layanan }}</div>
+        {% endif %}
+        <h3 class="font-title text-label-lg text-on-surface text-pretty">{{ item.nama_aktifitas }}</h3>
+        {% if item.keterangan and item.keterangan != '-' %}
+        <p class="font-body text-xs text-slate mt-0.5 text-pretty">{{ item.keterangan }}</p>
+        {% endif %}
+      </div>
+
+      <div class="pt-2 border-t border-border/70 flex items-center justify-between gap-gutter-sm text-xs">
+        <div class="flex flex-wrap items-center gap-2 text-charcoal tabular-nums">
+          <span>PIC: <strong class="font-medium">{{ item.pic }}</strong></span>
+          <span>· {{ 'Closed' if ts.section == 'ticket' else 'Done' }}: <strong class="font-medium">{{ (item.tanggal_closed if ts.section == 'ticket' else item.tanggal_done) or '-' }}</strong></span>
+        </div>
+        {% if can_edit %}
+        <div class="inline-flex items-center gap-1">
+          <button type="button"
+                  data-sec="{{ ts.section }}"
+                  data-row="{{ item | tojson | forceescape }}"
+                  @click="openEdit($el.dataset.sec, JSON.parse($el.dataset.row))"
+                  class="px-2.5 py-1 rounded-full bg-surface-subtle text-charcoal font-label font-medium">Edit</button>
+          <button type="button"
+                  data-sec="{{ ts.section }}"
+                  data-row="{{ item | tojson | forceescape }}"
+                  @click="promptDelete($el.dataset.sec, JSON.parse($el.dataset.row))"
+                  class="px-2.5 py-1 rounded-full bg-danger/10 text-danger font-label font-medium">Hapus</button>
+        </div>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+
+    {% if ts.total_pages > 1 %}
+    <div class="flex items-center justify-between pt-2 text-xs">
+      <span class="font-label text-slate tabular-nums">Hal {{ ts.page }} / {{ ts.total_pages }} ({{ ts.total_rows }} baris)</span>
+      <div class="flex items-center gap-1.5">
+        <button type="button" {% if ts.page <= 1 %}disabled{% else %}@click="goToPage({{ ts.page - 1 }})"{% endif %}
+                class="rounded-full border border-border bg-surface px-3 py-1 font-label text-charcoal disabled:opacity-40">Prev</button>
+        <button type="button" {% if ts.page >= ts.total_pages %}disabled{% else %}@click="goToPage({{ ts.page + 1 }})"{% endif %}
+                class="rounded-full border border-border bg-surface px-3 py-1 font-label text-charcoal disabled:opacity-40">Next</button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="bg-surface border border-border rounded-xl p-gutter-2xl text-center flex flex-col items-center gap-gutter-sm">
+    <span class="material-symbols-outlined text-display-sm text-slate" aria-hidden="true">confirmation_number</span>
+    <p class="font-title text-title-md text-on-surface">Belum ada data {{ ts.section_label }} ditemukan</p>
+    <p class="font-body text-label-md text-slate max-w-md">
+      Coba ubah tab status, filter tahun/PIC, atau kata kunci pencarian, atau tambahkan entri baru.
+    </p>
+  </div>
+  {% endif %}
+</div>

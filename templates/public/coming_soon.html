@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }} — DCP Portal{% endblock %}
+
+{% block content %}
+<section class="max-w-4xl mx-auto px-gutter-md md:px-gutter-lg py-section">
+  <div class="bg-surface border border-border rounded-xl p-gutter-xl shadow-sm flex flex-col gap-gutter-md">
+    <span class="font-label text-label-sm uppercase text-primary-hover">{{ section_label }}</span>
+    <h1 class="font-display text-headline-lg text-on-surface">{{ page_title }}</h1>
+    <p class="font-body text-body-lg text-on-surface-muted">{{ description }}</p>
+    <div class="pt-gutter-sm flex flex-wrap gap-gutter-md">
+      <a href="/" class="inline-flex items-center gap-gutter-xs rounded-full bg-primary hover:bg-primary-hover text-on-ink px-gutter-lg py-2.5 font-label text-label-lg transition-colors">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+        <span>Kembali ke Beranda</span>
+      </a>
+    </div>
+  </div>
+</section>
+{% endblock %}

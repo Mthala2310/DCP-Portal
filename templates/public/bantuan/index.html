@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+
+{% block title %}Bantuan, FAQ &amp; Kontak Resmi — DCP Portal{% endblock %}
+
+{% block content %}
+<div id="bantuan-page"
+     x-data="{
+       faqSearch: '',
+       faqCategory: 'Semua',
+       openFaq: 0,
+       faqIndex: [],
+       init() {
+         const raw = document.getElementById('bantuan-faq-index');
+         if (raw) {
+           this.faqIndex = JSON.parse(raw.textContent || '[]');
+         }
+       },
+       itemMatches(idx) {
+         const meta = this.faqIndex[idx];
+         if (!meta) return true;
+         const catOk = this.faqCategory === 'Semua' || meta.category === this.faqCategory;
+         const q = this.faqSearch.trim().toLowerCase();
+         const qOk = !q || meta.hay.includes(q);
+         return catOk && qOk;
+       },
+       visibleCount() {
+         const q = this.faqSearch.trim().toLowerCase();
+         return this.faqIndex.filter(m =>
+           (this.faqCategory === 'Semua' || m.category === this.faqCategory) &&
+           (!q || m.hay.includes(q))
+         ).length;
+       },
+       resetFilters() {
+         this.faqSearch = '';
+         this.faqCategory = 'Semua';
+       }
+     }">
+
+  <script id="bantuan-faq-index" type="application/json">
+    [
+      {% for faq in help.faqs %}
+      {
+        "category": {{ faq.category | tojson }},
+        "hay": {{ (faq.question ~ ' ' ~ faq.answer ~ ' ' ~ faq.category) | lower | tojson }}
+      }{% if not loop.last %},{% endif %}
+      {% endfor %}
+    ]
+  </script>
+
+  <!-- 1. Editorial Header & Breadcrumb -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-gutter-lg">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-slate mb-gutter-lg">
+      <a href="/" class="hover:text-primary-hover transition-colors duration-micro-interaction">Beranda</a>
+      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+      <span class="text-on-surface font-semibold" aria-current="page">Bantuan &amp; FAQ</span>
+    </nav>
+
+    <div data-aos="fade-up">
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">
+        {{ help.eyebrow }}
+      </span>
+      <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-surface">
+        {{ help.headline }}
+      </h1>
+    </div>
+  </section>
+
+  <!-- 2. Pertanyaan Umum (FAQ) Section Container -->
+  <section id="faq" class="bg-surface border-y border-border py-section">
+    <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-lg mb-gutter-lg" data-aos="fade-up">
+        <div class="max-w-2xl">
+          <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">Pertanyaan Umum</span>
+          <h2 class="font-headline text-headline-md md:text-headline-lg text-on-surface text-balance">
+            Frequently Asked Questions (FAQ)
+          </h2>
+        </div>
+        <p class="font-label text-label-md text-charcoal tabular-nums">
+          Menampilkan <span x-text="visibleCount()">{{ help.faqs|length }}</span> dari {{ help.faqs|length }} pertanyaan
+        </p>
+      </div>
+
+      <!-- Search & Category Filter Bar -->
+      <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-gutter-md mb-gutter-xl"
+           data-aos="fade-up">
+        <div class="relative flex-1 lg:max-w-md flex items-center">
+          <span class="material-symbols-outlined text-title-md text-charcoal absolute left-gutter-md pointer-events-none" aria-hidden="true">search</span>
+          <input id="faq-search-input"
+                 type="search"
+                 x-model="faqSearch"
+                 placeholder="Cari kata kunci pertanyaan (mis. SR, Remedy, jadwal, PIC)..."
+                 aria-label="Cari pertanyaan FAQ"
+                 class="w-full rounded-full bg-canvas border border-border pl-11 pr-gutter-md py-gutter-sm font-body text-body-md text-on-surface placeholder:text-slate focus:border-primary focus:ring-primary">
+        </div>
+
+        <div role="group"
+             aria-label="Filter Kategori FAQ"
+             class="flex flex-nowrap items-center gap-gutter-xs overflow-x-auto no-scrollbar shrink-0">
+          {% for cat in help.faq_categories %}
+          <button type="button"
+                  @click="faqCategory = '{{ cat }}'"
+                  :aria-pressed="faqCategory === '{{ cat }}'"
+                  :class="faqCategory === '{{ cat }}'
+                    ? 'bg-ink text-on-ink border-ink'
+                    : 'bg-canvas border-border text-charcoal hover:border-primary-hover hover:text-primary-hover'"
+                  class="px-gutter-md py-gutter-xs rounded-full border font-label text-label-md whitespace-nowrap shrink-0 transition-colors duration-micro-interaction active:scale-95">
+            {{ cat }}
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- FAQ Accordion Items -->
+      <div class="flex flex-col gap-gutter-sm" data-aos="fade-up">
+        {% for faq in help.faqs %}
+        <div x-show="itemMatches({{ loop.index0 }})"
+             class="bg-canvas border border-border rounded-lg overflow-hidden">
+          <button type="button"
+                  @click="openFaq = (openFaq === {{ loop.index0 }} ? null : {{ loop.index0 }})"
+                  :aria-expanded="openFaq === {{ loop.index0 }}"
+                  class="w-full text-left px-gutter-lg py-gutter-md flex items-start sm:items-center justify-between gap-gutter-md hover:bg-surface-subtle/60 transition-colors duration-micro-interaction">
+            <div class="flex flex-col gap-gutter-xs pr-gutter-md">
+              <span class="font-label text-label-sm uppercase text-primary-hover">{{ faq.category }}</span>
+              <h3 class="font-title text-title-md text-on-surface">
+                {{ faq.question }}
+              </h3>
+            </div>
+            <span class="material-symbols-outlined text-title-md shrink-0 mt-1 sm:mt-0 transition-transform duration-component-transition"
+                  :class="openFaq === {{ loop.index0 }} ? 'text-primary-hover rotate-180' : 'text-charcoal'"
+                  aria-hidden="true">expand_more</span>
+          </button>
+
+          <div x-show="openFaq === {{ loop.index0 }}"
+               {% if not loop.first %}x-cloak{% endif %}
+               x-transition:enter="transition ease-out duration-component-transition"
+               x-transition:enter-start="opacity-0 -translate-y-1"
+               x-transition:enter-end="opacity-100 translate-y-0"
+               class="px-gutter-lg pb-gutter-md pt-gutter-sm border-t border-border font-body text-body-md text-on-surface-muted max-w-4xl text-pretty">
+            {{ faq.answer }}
+          </div>
+        </div>
+        {% endfor %}
+
+        <!-- Dynamic Empty State -->
+        <div x-show="visibleCount() === 0"
+             x-cloak
+             class="bg-canvas border border-border rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-md">
+          <div class="w-12 h-12 rounded-full bg-primary-tint text-primary-hover flex items-center justify-center">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">help_outline</span>
+          </div>
+          <div>
+            <h3 class="font-title text-title-md text-on-surface mb-gutter-xs">Pertanyaan Tidak Ditemukan</h3>
+            <p class="font-body text-body-md text-on-surface-muted max-w-md">
+              Tidak ada FAQ yang cocok dengan kata kunci atau kategori saat ini. Silakan hubungi kami melalui telepon atau email di bawah.
+            </p>
+          </div>
+          <button type="button"
+                  @click="resetFilters()"
+                  class="inline-flex items-center gap-gutter-xs rounded-full bg-ink hover:bg-charcoal text-on-ink px-gutter-lg py-gutter-sm font-label text-label-md transition-colors duration-micro-interaction active:scale-95">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">restart_alt</span>
+            <span>Tampilkan Semua FAQ</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Kontak Resmi Section Container (Paling Bawah: Telepon, Email & Jam Operasional) -->
+  <section id="kontak-resmi" class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg py-section" data-aos="fade-up">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md mb-gutter-xl">
+      <div>
+        <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">Hubungi Tim Kami</span>
+        <h2 class="font-headline text-headline-md md:text-headline-lg text-on-surface">
+          Kontak Resmi Dept. IT DCP
+        </h2>
+      </div>
+      <a href="/tentang/tim-dan-pic"
+         class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary-hover hover:text-ink transition-colors duration-micro-interaction shrink-0">
+        <span>Lihat Direktori PIC Aplikasi</span>
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+
+      <!-- Telepon -->
+      <div class="bg-surface border border-border rounded-xl p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <div class="w-10 h-10 rounded-md bg-primary-tint text-primary-hover flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">call</span>
+            </div>
+            <span class="font-label text-label-sm uppercase text-primary-hover">{{ help.contacts.phone_label }}</span>
+          </div>
+          {% if help.contacts.phone_href %}<a href="{{ help.contacts.phone_href }}"
+             class="font-headline text-headline-md text-on-surface hover:text-primary-hover transition-colors duration-micro-interaction tabular-nums">
+            {{ help.contacts.phone_display }}
+          </a>{% else %}<p class="font-body text-on-surface-muted">{{ help.contacts.phone_display }}</p>{% endif %}
+        </div>
+
+        <div class="pt-gutter-sm border-t border-border">
+          {% if help.contacts.phone_href %}<a href="{{ help.contacts.phone_href }}"
+             class="inline-flex items-center gap-gutter-xs font-label text-label-md text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+            <span>Hubungi Sekarang</span>
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
+          </a>{% endif %}
+        </div>
+      </div>
+
+      <!-- Email -->
+      <div class="bg-surface border border-border rounded-xl p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <div class="w-10 h-10 rounded-md bg-primary-tint text-primary-hover flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">mail</span>
+            </div>
+            <span class="font-label text-label-sm uppercase text-primary-hover">{{ help.contacts.email_label }}</span>
+          </div>
+          {% if help.contacts.email_href %}<a href="{{ help.contacts.email_href }}"
+             class="font-headline text-headline-md text-on-surface hover:text-primary-hover transition-colors duration-micro-interaction break-all">
+            {{ help.contacts.email_address }}
+          </a>{% else %}<p class="font-body text-on-surface-muted">{{ help.contacts.email_address }}</p>{% endif %}
+        </div>
+
+        <div class="pt-gutter-sm border-t border-border">
+          {% if help.contacts.email_href %}<a href="{{ help.contacts.email_href }}"
+             class="inline-flex items-center gap-gutter-xs font-label text-label-md text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+            <span>Kirim Email</span>
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
+          </a>{% endif %}
+        </div>
+      </div>
+
+      <!-- Jam Layanan -->
+      <div class="bg-surface border border-border rounded-xl p-gutter-lg shadow-sm flex flex-col justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center gap-gutter-sm mb-gutter-xs">
+            <div class="w-10 h-10 rounded-md bg-primary-tint text-primary-hover flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">schedule</span>
+            </div>
+            <span class="font-label text-label-sm uppercase text-primary-hover">Jam Operasional</span>
+          </div>
+          <p class="font-title text-title-lg text-on-surface tabular-nums">
+            {{ help.contacts.hours_reguler }}
+          </p>
+          <p class="font-label text-label-md text-success">
+            {{ help.contacts.hours_critical }}
+          </p>
+        </div>
+
+        <div class="pt-gutter-sm border-t border-border">
+          <a href="/jadwal-pemeliharaan"
+             class="inline-flex items-center gap-gutter-xs font-label text-label-md text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+            <span>Cek Jadwal Pemeliharaan</span>
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+</div>
+{% endblock %}

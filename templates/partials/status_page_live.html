@@ -1,0 +1,135 @@
+<div id="status-page-live-region" class="flex flex-col gap-gutter-xl">
+
+  <!-- Global Health Banner (lightweight, borderless inner stats directly on surface/canvas) -->
+  <div class="border-y border-border py-gutter-lg md:py-gutter-xl flex flex-col gap-gutter-lg">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-lg">
+      <div class="flex items-start gap-gutter-md">
+        {% if summary.level == 'danger' %}
+        <div class="w-12 h-12 rounded-full bg-danger/10 text-danger flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">error</span>
+        </div>
+        {% elif summary.level == 'warning' %}
+        <div class="w-12 h-12 rounded-full bg-warning/10 text-warning flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">schedule</span>
+        </div>
+        {% elif summary.level == 'success' %}
+        <div class="w-12 h-12 rounded-full bg-success/10 text-success flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">check_circle</span>
+        </div>
+        {% else %}
+        <div class="w-12 h-12 rounded-full bg-slate/10 text-slate flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">info</span>
+        </div>
+        {% endif %}
+
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">
+            Ringkasan Kesehatan Sistem
+          </span>
+          <h2 class="font-headline text-headline-md text-on-surface mb-gutter-xs">
+            {{ summary.headline }}
+          </h2>
+          <p class="font-body text-body-md text-on-surface-muted">
+            {{ summary.subtitle }}
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-gutter-sm shrink-0">
+        <span class="font-label text-label-md text-slate tabular-nums">
+          Diperbarui: {{ last_updated }}
+        </span>
+        <button type="button"
+                hx-get="/partials/status-page-live"
+                hx-target="#status-page-live-region"
+                hx-swap="outerHTML"
+                hx-indicator="#status-page-refresh-spinner"
+                class="inline-flex items-center gap-gutter-xs rounded-full bg-surface/80 hover:bg-primary-tint text-on-surface hover:text-primary-hover border border-border px-gutter-md py-gutter-xs font-label text-label-md transition-colors duration-micro-interaction active:scale-95">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">refresh</span>
+          <span>Segarkan Status</span>
+          <span id="status-page-refresh-spinner" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Clean Inline Stat Strip (no boxed cards inside banner) -->
+    <div class="flex flex-wrap items-center gap-x-gutter-xl gap-y-gutter-sm pt-gutter-md border-t border-border/70">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="w-2.5 h-2.5 rounded-full bg-success" aria-hidden="true"></span>
+        <span class="font-label text-label-md text-charcoal tabular-nums">
+          <strong class="font-semibold text-on-surface">{{ summary.normal_count }} Aplikasi</strong> Berjalan Normal
+        </span>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm">
+        <span class="w-2.5 h-2.5 rounded-full bg-warning" aria-hidden="true"></span>
+        <span class="font-label text-label-md text-charcoal tabular-nums">
+          <strong class="font-semibold text-on-surface">{{ summary.maintenance_count }} Aplikasi</strong> Pemeliharaan Terjadwal
+        </span>
+      </div>
+
+      <a href="/jadwal-pemeliharaan"
+         class="inline-flex items-center gap-gutter-xs font-label text-label-md text-primary-hover hover:text-ink transition-colors duration-micro-interaction tabular-nums">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">calendar_month</span>
+        <span><strong>{{ summary.upcoming_maintenance_count }} Agenda</strong> Mendatang</span>
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Transparent Application Status List -->
+  <div class="divide-y divide-border border-b border-border">
+    {% for app in apps %}
+    <article class="py-gutter-lg flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md hover:bg-surface/50 px-gutter-sm -mx-gutter-sm rounded-lg transition-colors duration-micro-interaction">
+      <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
+        <div class="flex flex-wrap items-center gap-x-gutter-sm gap-y-gutter-xs font-label text-label-md">
+          <span class="font-label text-label-sm uppercase text-primary-hover">
+            {{ app.directory_category }}
+          </span>
+          <span class="text-border" aria-hidden="true">·</span>
+          <span class="text-slate">PIC: {{ app.main_pic }}</span>
+          <span class="text-border" aria-hidden="true">·</span>
+          <span class="text-slate">{{ app.support_model }}</span>
+        </div>
+
+        <h3 class="font-title text-title-lg text-on-surface">
+          <a href="{{ app.href }}" class="hover:text-primary-hover transition-colors duration-micro-interaction">
+            {{ app.name }}
+          </a>
+        </h3>
+        <p class="font-body text-body-md text-on-surface-muted">
+          {{ app.status_note }}
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between lg:justify-end gap-gutter-lg shrink-0">
+        {% if app.status_variant == 'warning' %}
+        <span role="status" class="inline-flex items-center gap-gutter-xs text-warning font-label text-label-sm uppercase">
+          <span class="w-2 h-2 rounded-full bg-warning" aria-hidden="true"></span>
+          <span>{{ app.status }}</span>
+        </span>
+        {% elif app.status_variant == 'danger' %}
+        <span role="status" class="inline-flex items-center gap-gutter-xs text-danger font-label text-label-sm uppercase">
+          <span class="w-2 h-2 rounded-full bg-danger" aria-hidden="true"></span>
+          <span>{{ app.status }}</span>
+        </span>
+        {% elif app.status_variant == 'success' %}
+        <span role="status" class="inline-flex items-center gap-gutter-xs text-success font-label text-label-sm uppercase">
+          <span class="w-2 h-2 rounded-full bg-success animate-pulse" aria-hidden="true"></span>
+          <span>{{ app.status }}</span>
+        </span>
+        {% else %}
+        <span role="status" class="inline-flex items-center gap-2 text-slate font-label text-label-sm"><span class="w-2 h-2 rounded-full bg-slate" aria-hidden="true"></span> {{ app.status }}</span>
+        {% endif %}
+
+        <a href="{{ app.href }}"
+           class="inline-flex items-center gap-gutter-xs font-label text-label-md text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+          <span>Detail Aplikasi</span>
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
+        </a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+</div>

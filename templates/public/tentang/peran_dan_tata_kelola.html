@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}Peran &amp; Tata Kelola — Tentang Kami | DCP Portal{% endblock %}
+
+{% block content %}
+<div id="tata-kelola">
+
+  <!-- Section 1: Editorial Page Header & Breadcrumb -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-gutter-xl">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-slate mb-gutter-lg">
+      <a href="/" class="hover:text-primary-hover transition-colors duration-micro-interaction">Beranda</a>
+      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+      <a href="/tentang/profil-divisi" class="hover:text-primary-hover transition-colors duration-micro-interaction">Tentang Kami</a>
+      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+      <span class="text-on-surface font-semibold" aria-current="page">Peran &amp; Tata Kelola</span>
+    </nav>
+
+    <div class="max-w-4xl" data-aos="fade-up">
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-sm">{{ governance.eyebrow }}</span>
+      <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-surface mb-gutter-md text-balance">
+        {{ governance.headline }}
+      </h1>
+      <p class="font-body text-body-lg text-on-surface-muted max-w-prose text-pretty">
+        {{ governance.lead }}
+      </p>
+    </div>
+  </section>
+
+  <!-- Section 2: Visual Lifecycle Diagram (4 Phases Connected Flow) -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-section">
+    <div class="bg-surface border border-border rounded-xl p-gutter-lg md:p-gutter-xl shadow-sm" data-aos="fade-up">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md mb-gutter-xl pb-gutter-lg border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">{{ governance.lifecycle_eyebrow }}</span>
+          <h2 class="font-headline text-headline-md text-on-surface">{{ governance.lifecycle_title }}</h2>
+        </div>
+        <span class="inline-flex items-center gap-gutter-xs rounded-full bg-primary-tint text-on-primary-tint px-gutter-md py-gutter-xs font-label text-label-md shrink-0 self-start md:self-auto">
+          <span class="material-symbols-outlined text-title-md text-primary-hover" aria-hidden="true">sync</span>
+          <span>{{ governance.lifecycle_badge }}</span>
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+        {% for phase in governance.phases %}
+        <article data-aos="fade-up"
+                 data-aos-delay="{{ loop.index0 * 80 }}"
+                 class="h-full bg-canvas border border-border rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md hover:-translate-y-1 hover:shadow-md transition-all duration-micro-interaction">
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <span class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-primary-tint text-primary-hover font-label text-label-sm uppercase">{{ phase.badge }}</span>
+              <span class="material-symbols-outlined text-headline-md text-primary-hover" aria-hidden="true">{{ phase.icon }}</span>
+            </div>
+            <div>
+              <h3 class="font-title text-title-lg text-on-surface mb-gutter-xs">{{ phase.title }}</h3>
+              <p class="font-label text-label-md text-primary-hover mb-gutter-sm">{{ phase.subtitle }}</p>
+              <p class="font-body text-body-md text-on-surface-muted">
+                {{ phase.description }}
+              </p>
+            </div>
+          </div>
+          <div class="pt-gutter-sm border-t border-border flex items-center justify-between font-label text-label-md text-charcoal">
+            <span>{{ phase.focus }}</span>
+            <span class="material-symbols-outlined text-title-md text-primary-hover" aria-hidden="true">{{ phase.footer_icon }}</span>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 3: Illustrative Governance Cards (Split Section) -->
+  <section class="bg-surface border-y border-border py-section">
+    <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+      <div class="lg:col-span-5" data-aos="fade-up">
+        <div class="rounded-xl overflow-hidden border border-border aspect-[4/3] bg-canvas">
+          <img src="{{ governance.split.image }}"
+               alt="{{ governance.split.image_alt }}"
+               class="w-full h-full object-cover"
+               loading="lazy">
+        </div>
+      </div>
+
+      <div class="lg:col-span-7 flex flex-col gap-gutter-lg" data-aos="fade-up" data-aos-delay="80">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">{{ governance.split.eyebrow }}</span>
+          <h2 class="font-headline text-headline-md md:text-headline-lg text-on-surface mb-gutter-sm text-balance">{{ governance.split.title }}</h2>
+          <p class="font-body text-body-md text-on-surface-muted text-pretty">
+            {{ governance.split.description }}
+          </p>
+        </div>
+
+        {% if governance.split.mandates %}
+        <ol class="flex flex-col gap-gutter-xs bg-canvas border border-border rounded-lg p-gutter-md">
+          {% for mandate in governance.split.mandates %}
+          <li class="flex items-start gap-gutter-sm font-body text-label-md text-on-surface">
+            <span class="font-label text-label-sm tabular-nums text-primary-hover font-semibold mt-0.5 shrink-0">0{{ loop.index }}.</span>
+            <span>{{ mandate }}</span>
+          </li>
+          {% endfor %}
+        </ol>
+        {% endif %}
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-stretch">
+          {% for card in governance.split.cards %}
+          <article class="h-full bg-canvas border border-border rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md hover:-translate-y-1 hover:shadow-md transition-all duration-micro-interaction">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="w-10 h-10 rounded-md bg-primary-tint text-primary-hover flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">{{ card.icon }}</span>
+              </div>
+              <h3 class="font-title text-title-md text-on-surface">{{ card.title }}</h3>
+              <p class="font-body text-body-md text-on-surface-muted">
+                {{ card.description }}
+              </p>
+            </div>
+            <a href="{{ card.href }}" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary-hover hover:text-ink transition-colors duration-micro-interaction pt-gutter-xs">
+              <span>{{ card.cta_label }}</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+            </a>
+          </article>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 4: IT Basic Operation (8 Pilar Operasional Dasar) -->
+  {% if governance.basic_operations %}
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg py-section">
+    <div class="max-w-3xl mb-gutter-xl" data-aos="fade-up">
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">{{ governance.basic_ops_eyebrow }}</span>
+      <h2 class="font-headline text-headline-md md:text-headline-lg text-on-surface text-balance">{{ governance.basic_ops_title }}</h2>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+      {% for op in governance.basic_operations %}
+      <a href="{{ op.href }}"
+         data-aos="fade-up"
+         data-aos-delay="{{ (loop.index0 % 4) * 70 }}"
+         class="h-full bg-surface border border-border rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md hover:-translate-y-1 hover:shadow-md transition-all duration-micro-interaction">
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <div class="w-10 h-10 rounded-md bg-primary-tint text-primary-hover flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">{{ op.icon }}</span>
+            </div>
+            <span class="font-label text-label-sm text-slate tabular-nums">{{ op.num }}</span>
+          </div>
+          <h3 class="font-title text-title-md text-on-surface">{{ op.title }}</h3>
+          <ul class="flex flex-col gap-1 font-body text-label-md text-on-surface-muted">
+            {% for pt in op.points %}
+            <li>{{ pt }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        <span class="inline-flex items-center gap-gutter-xs font-label text-label-md text-primary-hover">
+          <span>Lihat Pilar Terkait</span>
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
+        </span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+{% endblock %}

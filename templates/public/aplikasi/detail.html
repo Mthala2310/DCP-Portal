@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+
+{% block title %}{{ app.name }} — Katalog Aplikasi | DCP Portal{% endblock %}
+
+{% block content %}
+<div id="aplikasi-{{ app.slug }}">
+
+  <!-- 1. Breadcrumb + Hero Banner -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-gutter-xl">
+    <div class="flex flex-wrap items-center justify-between gap-gutter-md mb-gutter-lg">
+      <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-slate">
+        <a href="/" class="hover:text-primary-hover transition-colors duration-micro-interaction">Beranda</a>
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+        <a href="/aplikasi" class="hover:text-primary-hover transition-colors duration-micro-interaction">Katalog Aplikasi</a>
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+        <span class="text-on-surface font-semibold" aria-current="page">{{ app.name }}</span>
+      </nav>
+
+      <a href="/aplikasi"
+         class="inline-flex items-center gap-gutter-xs font-label text-label-md text-charcoal hover:text-primary-hover transition-colors duration-micro-interaction">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_back</span>
+        <span>Kembali ke Katalog</span>
+      </a>
+    </div>
+
+    <div class="relative rounded-xl overflow-hidden border border-border shadow-sm bg-ink min-h-[300px] md:min-h-[340px] flex items-center"
+         data-aos="fade-up">
+      <img src="{{ app.image }}"
+           alt="{{ app.image_alt }}"
+           class="absolute inset-0 w-full h-full object-cover">
+      <div class="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/75 to-ink/35"></div>
+
+      <div class="relative z-10 p-gutter-lg md:p-gutter-xl max-w-3xl flex flex-col gap-gutter-md">
+        <span class="inline-flex items-center gap-gutter-xs self-start rounded-full bg-surface text-primary-hover px-gutter-md py-gutter-xs font-label text-label-sm uppercase">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">{{ detail.badge_icon }}</span>
+          <span>{{ detail.badge_label }}</span>
+        </span>
+        <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-ink text-balance">
+          {{ app.name }}
+        </h1>
+        <p class="font-body text-body-md md:text-body-lg text-surface-subtle max-w-prose text-pretty">
+          {{ detail.hero_subtitle }}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Two-Column Layout: Left (Overview + Features/Tabs + Peran Tim) | Right (Sticky Status & PIC) -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-section">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+
+      <!-- Left 8 Columns -->
+      <div class="lg:col-span-8 flex flex-col gap-gutter-xl">
+
+        <!-- Overview -->
+        <div class="bg-surface border border-border rounded-xl p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-md shadow-sm"
+             data-aos="fade-up">
+          <span class="font-label text-label-sm uppercase text-primary-hover">{{ detail.overview_eyebrow }}</span>
+          <h2 class="font-headline text-headline-md md:text-headline-lg text-on-surface text-balance">
+            {{ detail.overview_title }}
+          </h2>
+          {% for para in detail.overview_paragraphs %}
+          <p class="font-body text-body-md text-on-surface-muted text-pretty">
+            {{ para }}
+          </p>
+          {% endfor %}
+        </div>
+
+        {% if detail.tabs %}
+        <!-- Interactive 4-Tab Modules (Ekosistem BNIdirect, Alpine.js) -->
+        <div x-data="{ activeModule: 0 }" data-aos="fade-up">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md mb-gutter-md">
+            <div>
+              <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">{{ detail.tabs_eyebrow }}</span>
+              <h2 class="font-headline text-headline-md text-on-surface">{{ detail.tabs_title }}</h2>
+            </div>
+
+            <div role="tablist"
+                 aria-label="Modul Ekosistem"
+                 class="inline-flex flex-nowrap items-center gap-gutter-xs bg-surface p-gutter-xs rounded-full border border-border overflow-x-auto no-scrollbar max-w-full shrink-0">
+              {% for mod in detail.tabs %}
+              <button type="button"
+                      role="tab"
+                      @click="activeModule = {{ mod.id }}"
+                      :aria-selected="activeModule === {{ mod.id }}"
+                      :class="activeModule === {{ mod.id }}
+                        ? 'bg-ink text-on-ink'
+                        : 'text-charcoal hover:text-primary-hover'"
+                      class="px-gutter-md py-gutter-xs rounded-full font-label text-label-md whitespace-nowrap transition-colors duration-micro-interaction active:scale-95">
+                {{ mod.label }}
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+
+          {% for mod in detail.tabs %}
+          <div x-show="activeModule === {{ mod.id }}"
+               {% if not loop.first %}x-cloak{% endif %}
+               x-transition:enter="transition ease-out duration-component-transition"
+               x-transition:enter-start="opacity-0 translate-y-2"
+               x-transition:enter-end="opacity-100 translate-y-0"
+               class="bg-surface border border-border rounded-xl p-gutter-lg md:p-gutter-xl shadow-sm flex flex-col gap-gutter-md">
+            <div class="flex items-start gap-gutter-md">
+              <div class="w-11 h-11 rounded-md bg-primary-tint text-primary-hover flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">{{ mod.icon }}</span>
+              </div>
+              <div>
+                <h3 class="font-title text-title-lg text-on-surface mb-1">{{ mod.title }}</h3>
+                <p class="font-body text-body-md text-on-surface-muted">{{ mod.description }}</p>
+              </div>
+            </div>
+            <ul class="grid grid-cols-1 gap-gutter-xs pt-gutter-sm border-t border-border">
+              {% for pt in mod.points %}
+              <li class="flex items-start gap-gutter-sm font-body text-body-md text-on-surface">
+                <span class="material-symbols-outlined text-title-md text-primary-hover shrink-0 mt-0.5" aria-hidden="true">check_circle</span>
+                <span>{{ pt }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <!-- 4 Feature Cards -->
+        <div data-aos="fade-up">
+          <div class="mb-gutter-md">
+            <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">{{ detail.features_eyebrow }}</span>
+            <h2 class="font-headline text-headline-md text-on-surface">{{ detail.features_title }}</h2>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md items-stretch">
+            {% for feat in detail.features %}
+            <article class="h-full bg-surface border border-border rounded-xl p-gutter-lg flex flex-col gap-gutter-sm shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-micro-interaction">
+              <div class="w-10 h-10 rounded-md bg-primary-tint text-primary-hover flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">{{ feat.icon }}</span>
+              </div>
+              <h3 class="font-title text-title-md text-on-surface">{{ feat.title }}</h3>
+              <p class="font-body text-body-md text-on-surface-muted">
+                {{ feat.description }}
+              </p>
+            </article>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Peran Tim Dept. IT DCP Block -->
+        <div class="bg-ink text-on-ink rounded-xl p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-md" data-aos="fade-up">
+          <div class="flex items-center gap-gutter-sm">
+            <div class="w-10 h-10 rounded-md bg-primary-hover text-on-ink flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">engineering</span>
+            </div>
+            <div>
+              <span class="font-label text-label-sm uppercase text-primary-tint block">Pengawalan Operasional</span>
+              <h2 class="font-headline text-headline-md text-on-ink">{{ detail.role_title }}</h2>
+            </div>
+          </div>
+          <p class="font-body text-body-md text-surface-subtle text-pretty">
+            {{ detail.role_description }}
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md pt-gutter-sm border-t border-charcoal">
+            {% for hl in detail.role_highlights %}
+            <div>
+              <p class="font-title text-label-lg text-on-ink">{{ hl.title }}</p>
+              <p class="font-body text-label-md text-surface-subtle">{{ hl.detail }}</p>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right 4 Columns: Sticky Info & PIC Card -->
+      <aside class="lg:col-span-4 lg:sticky lg:top-24 flex flex-col gap-gutter-md" data-aos="fade-up" data-aos-delay="90">
+        <div class="bg-surface border border-border rounded-xl p-gutter-lg md:p-gutter-xl shadow-sm flex flex-col gap-gutter-lg">
+          <div class="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-border">
+            <span class="font-label text-label-sm uppercase text-charcoal">Informasi Aplikasi</span>
+          </div>
+
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-body-md text-charcoal">Kategori</span>
+              <span class="font-title text-label-lg text-on-surface">{{ app.directory_category }}</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-body-md text-charcoal">Pengelola</span>
+              <span class="font-title text-label-lg text-on-surface">Dept. IT DCP</span>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-body text-body-md text-charcoal">Jam Siaga</span>
+              <span class="font-title text-label-lg text-on-surface tabular-nums">24×7 Insiden Kritis</span>
+            </div>
+          </div>
+
+          <div class="bg-canvas border border-border rounded-lg p-gutter-md flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-12 h-12 rounded-full bg-ink text-on-ink font-title text-label-lg flex items-center justify-center shrink-0" aria-hidden="true">
+                {{ app.main_initials }}
+              </div>
+              <div class="min-w-0">
+                <p class="font-title text-title-md text-on-surface truncate">{{ app.main_pic }}</p>
+                <p class="font-label text-label-sm uppercase text-primary-hover">PIC</p>
+              </div>
+            </div>
+            <span class="font-body text-body-md text-charcoal shrink-0">{{ app.support_model }}</span>
+          </div>
+
+          <div class="flex flex-col gap-gutter-sm">
+            <a href="/bantuan"
+               class="w-full inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary-hover hover:bg-ink text-on-ink px-gutter-lg py-gutter-sm transition-colors duration-micro-interaction active:scale-95">
+              <span class="font-label text-label-lg">Laporkan Kendala</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">support_agent</span>
+            </a>
+            <a href="/tentang/tim-dan-pic"
+               class="w-full inline-flex items-center justify-center gap-gutter-xs rounded-full bg-canvas hover:bg-surface-subtle text-on-surface border border-border px-gutter-lg py-gutter-sm transition-colors duration-micro-interaction">
+              <span class="font-label text-label-lg">Lihat Kontak PIC</span>
+            </a>
+          </div>
+        </div>
+      </aside>
+
+    </div>
+
+    <!-- Bottom Quick Explore Other Apps -->
+    {% if other_apps %}
+    <div class="mt-section pt-gutter-xl border-t border-border" data-aos="fade-up">
+      <div class="flex items-center justify-between gap-gutter-md mb-gutter-lg">
+        <h2 class="font-headline text-headline-md text-on-surface">Aplikasi Lainnya di Dept. IT DCP</h2>
+        <a href="/aplikasi" class="font-label text-label-md text-primary-hover hover:text-ink transition-colors">Semua Aplikasi →</a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+        {% for other in other_apps %}
+        <a href="{{ other.href }}"
+           class="h-full bg-surface border border-border rounded-lg p-gutter-md hover:-translate-y-0.5 hover:shadow-sm transition-all duration-micro-interaction flex items-center justify-between gap-gutter-md">
+          <div class="min-w-0">
+            <span class="font-label text-[11px] uppercase text-primary-hover block">{{ other.directory_category }}</span>
+            <p class="font-title text-title-md text-on-surface truncate">{{ other.name }}</p>
+            <p class="font-body text-label-md text-slate truncate">{{ other.short_label }}</p>
+          </div>
+          <span class="material-symbols-outlined text-title-md text-primary-hover shrink-0" aria-hidden="true">arrow_forward</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+</div>
+{% endblock %}

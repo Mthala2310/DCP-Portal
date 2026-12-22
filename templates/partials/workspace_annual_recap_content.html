@@ -1,0 +1,173 @@
+<div id="annual-recap-live-region" class="flex flex-col gap-gutter-lg">
+  {% if recap.data_unavailable %}
+  <div role="status" class="rounded-xl bg-warning/10 border border-warning/30 px-4 py-3 text-sm text-charcoal">
+    <strong>Data Google Sheets belum tersedia.</strong> Periksa koneksi, lalu muat ulang data melalui navbar.
+  </div>
+  {% endif %}
+  <!-- 4 Calm Auto-Calculated KPI Cards (Downtime dalam detik sesuai Code.gs) -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+    <div class="rounded-xl bg-surface border border-border px-gutter-lg py-gutter-md flex flex-col gap-1">
+      <span class="font-label text-label-sm uppercase text-slate">Total Data</span>
+      <div class="font-display text-headline-lg text-primary tabular-nums">{{ recap.kpis.total_rows }}</div>
+      <span class="font-body text-xs text-slate tabular-nums">
+        {% if recap.kpis.subtotal_cr_unik > 0 %}{{ recap.kpis.subtotal_cr_unik }} No. CR/IR unik{% else %}{{ recap.selected_sheet }} ({{ recap.selected_year_label }}){% endif %}
+      </span>
+    </div>
+
+    <div class="rounded-xl bg-surface border border-border px-gutter-lg py-gutter-md flex flex-col gap-1">
+      <span class="font-label text-label-sm uppercase text-slate">Sukses Rate</span>
+      <div class="font-display text-headline-lg text-on-surface tabular-nums">
+        {{ recap.kpis.success_pct }}<span class="text-title-md font-semibold text-success">%</span>
+      </div>
+      <span class="font-body text-xs text-slate tabular-nums">
+        {{ recap.kpis.done_count + recap.kpis.done_repromote_count }} dari {{ recap.kpis.total_rows }} entri selesai
+      </span>
+    </div>
+
+    <div class="rounded-xl bg-surface border border-border px-gutter-lg py-gutter-md flex flex-col gap-1">
+      <span class="font-label text-label-sm uppercase text-slate">Done / PIR / Fallback</span>
+      <div class="font-display text-headline-md md:text-headline-lg text-on-surface tabular-nums">
+        {{ recap.kpis.done_count }} <span class="text-slate font-normal">/</span> {{ recap.kpis.pir_count }} <span class="text-slate font-normal">/</span> {{ recap.kpis.fallback_count }}
+      </div>
+      <span class="font-body text-xs text-slate tabular-nums">
+        Dari {{ recap.kpis.total_rows }} baris
+      </span>
+    </div>
+
+    <div class="rounded-xl bg-surface border border-border px-gutter-lg py-gutter-md flex flex-col gap-1">
+      <span class="font-label text-label-sm uppercase text-slate">Downtime (sec)</span>
+      <div class="font-display text-headline-lg text-on-surface tabular-nums">
+        {{ recap.kpis.total_downtime }} <span class="text-title-md font-semibold text-slate">dtk</span>
+      </div>
+      <span class="font-body text-xs text-slate tabular-nums">
+        Rata-rata {{ recap.kpis.avg_downtime }} dtk / baris
+      </span>
+    </div>
+  </div>
+
+  {% if recap['items'] %}
+  <!-- Desktop Table View: 10 Kolom Persis Code.gs readActivitySheet_ -->
+  <div class="hidden md:block bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
+    <div class="px-4 py-2.5 bg-canvas/70 border-b border-border flex items-center justify-between text-xs text-slate">
+      <span>{{ recap.selected_year_label }} · {{ recap.selected_sheet }}{% if recap.selected_status != 'Semua' %} · Status: {{ 'Kosong (-)' if recap.selected_status == '-' else recap.selected_status }}{% endif %}</span>
+      <span class="tabular-nums">Menampilkan <strong class="font-semibold text-on-surface">{{ recap.kpis.total_rows }}</strong> baris</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-border font-label text-label-sm uppercase text-slate">
+            <th class="py-3 px-3 w-12">No</th>
+            <th class="py-3 px-3 whitespace-nowrap">Tanggal</th>
+            <th class="py-3 px-3 whitespace-nowrap">Sistem</th>
+            <th class="py-3 px-3 min-w-[180px]">Nama Aktifitas</th>
+            <th class="py-3 px-3 whitespace-nowrap">No. CR/IR</th>
+            <th class="py-3 px-3 min-w-[160px]">Diskripsi</th>
+            <th class="py-3 px-3 whitespace-nowrap">UIC</th>
+            <th class="py-3 px-3 whitespace-nowrap">Keterangan</th>
+            <th class="py-3 px-3 whitespace-nowrap">Status</th>
+            <th class="py-3 px-3 whitespace-nowrap text-right">Downtime (sec)</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border font-body text-xs text-on-surface">
+          {% for item in recap['items'] %}
+          <tr class="hover:bg-surface-subtle/50 transition-colors align-top">
+            <td class="py-3 px-3 text-slate tabular-nums whitespace-nowrap">{{ loop.index }}</td>
+            <td class="py-3 px-3 whitespace-nowrap tabular-nums text-charcoal">
+              <div>{{ item.tanggal }}</div>
+              {% if recap.selected_sheet == 'Semua' %}
+              <div class="text-[11px] text-slate">{{ item.sheet_label }}</div>
+              {% endif %}
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap font-label font-semibold text-on-surface">{{ item.sistem }}</td>
+            <td class="py-3 px-3 font-medium text-on-surface text-pretty">{{ item.nama_aktifitas }}</td>
+            <td class="py-3 px-3 whitespace-nowrap font-mono text-charcoal tabular-nums">{{ item.no_cr_ir }}</td>
+            <td class="py-3 px-3 text-slate text-pretty max-w-xs">{{ item.diskripsi }}</td>
+            <td class="py-3 px-3 whitespace-nowrap text-charcoal">{{ item.uic }}</td>
+            <td class="py-3 px-3 text-slate text-pretty max-w-[150px]">{{ item.keterangan }}</td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              {% if item.status == 'Done' %}
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-success/10 text-success font-label font-semibold">Done</span>
+              {% elif item.status in ['Done Repromote', 'Repromote'] %}
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-warning/15 text-warning font-label font-semibold">{{ item.status }}</span>
+              {% elif item.status == 'Fallback' %}
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-danger/10 text-danger font-label font-semibold">Fallback</span>
+              {% else %}
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-primary-tint text-primary-hover font-label font-semibold">{{ item.status }}</span>
+              {% endif %}
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap text-right tabular-nums">
+              {% if item.downtime_total > 0 %}
+              <div class="font-semibold text-danger">{{ item.downtime_total }} dtk</div>
+              {% if item.downtime_parts %}
+              <div class="text-[11px] text-slate">
+                {% for lbl, val in item.downtime_parts %}{{ lbl }}: {{ val }}{% if not loop.last %}, {% endif %}{% endfor %}
+              </div>
+              {% endif %}
+              {% else %}
+              <span class="text-slate">0 dtk</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Mobile Vertical Stacked Data Cards (Zero Horizontal Overflow, Semua Kolom Code.gs) -->
+  <div class="md:hidden flex flex-col gap-gutter-sm">
+    {% for item in recap['items'] %}
+    <article class="bg-surface border border-border rounded-xl p-gutter-md flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <span class="font-label text-xs text-slate tabular-nums">
+          #{{ loop.index }} · {{ item.tanggal }} · {{ item.sheet_label }}
+        </span>
+        {% if item.status == 'Done' %}
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-success/10 text-success font-label text-xs font-semibold">Done</span>
+        {% elif item.status in ['Done Repromote', 'Repromote'] %}
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-warning/15 text-warning font-label text-xs font-semibold">{{ item.status }}</span>
+        {% elif item.status == 'Fallback' %}
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-danger/10 text-danger font-label text-xs font-semibold">Fallback</span>
+        {% else %}
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-primary-tint text-primary-hover font-label text-xs font-semibold">{{ item.status }}</span>
+        {% endif %}
+      </div>
+
+      <div>
+        <div class="flex items-center gap-2 text-xs text-slate mb-0.5">
+          <span class="font-semibold text-on-surface">{{ item.sistem }}</span>
+          <span>·</span>
+          <span class="font-mono tabular-nums">{{ item.no_cr_ir }}</span>
+        </div>
+        <h3 class="font-title text-label-lg text-on-surface text-pretty">{{ item.nama_aktifitas }}</h3>
+        {% if item.diskripsi and item.diskripsi != '-' %}
+        <p class="font-body text-xs text-slate mt-0.5 text-pretty">{{ item.diskripsi }}</p>
+        {% endif %}
+        {% if item.keterangan and item.keterangan != '-' %}
+        <p class="font-body text-xs text-charcoal mt-0.5">Ket: {{ item.keterangan }}</p>
+        {% endif %}
+      </div>
+
+      <div class="pt-2 border-t border-border/60 flex items-center justify-between text-xs gap-2">
+        <span class="text-charcoal">UIC: <strong class="font-semibold">{{ item.uic }}</strong></span>
+        <span class="tabular-nums text-right {{ 'text-danger font-semibold' if item.downtime_total > 0 else 'text-slate' }}">
+          Downtime: {{ item.downtime_total }} dtk
+          {% if item.downtime_parts %}
+          ({% for lbl, val in item.downtime_parts %}{{ lbl }}: {{ val }}{% if not loop.last %}, {% endif %}{% endfor %})
+          {% endif %}
+        </span>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <!-- Clean Empty State -->
+  <div class="bg-surface border border-border rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+    <span class="material-symbols-outlined text-headline-lg text-slate" aria-hidden="true">inventory_2</span>
+    <h3 class="font-title text-title-md text-on-surface">Belum ada entri Annual Recap</h3>
+    <p class="font-body text-label-md text-slate max-w-md text-pretty">
+      Tidak ada baris data untuk filter Tahun <strong>{{ recap.selected_year }}</strong> dan Sheet <strong>{{ recap.selected_sheet }}</strong>.
+    </p>
+  </div>
+  {% endif %}
+</div>

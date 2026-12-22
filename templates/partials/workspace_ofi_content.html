@@ -1,0 +1,252 @@
+{% macro ofi_status_cls(tone) -%}
+{%- if tone == 'success' -%}
+text-success border-success/30 bg-success/5
+{%- elif tone == 'warning' -%}
+text-warning border-warning/35 bg-warning/5
+{%- elif tone == 'danger' -%}
+text-danger border-danger/30 bg-danger/5
+{%- else -%}
+text-slate border-border bg-canvas
+{%- endif -%}
+{%- endmacro %}
+
+<div id="ofi-live-region" class="flex flex-col gap-gutter-md" x-init="syncMeta()">
+  {% if ofi.data_unavailable %}
+  <div role="status" class="rounded-xl bg-warning/10 border border-warning/30 px-4 py-3 text-sm text-charcoal">
+    <strong>Data Google Sheets belum tersedia.</strong> Periksa koneksi, lalu muat ulang data melalui navbar.
+  </div>
+  {% endif %}
+    <script id="ofi-meta-payload" type="application/json">{{ {
+    "filters": ofi.filters,
+    "year_filters": ofi.year_filters,
+    "status_filters": ofi.status_filters,
+    "status_options": ofi.status_options,
+    "pic_options": ofi.pic_options,
+    "page": ofi.page
+  } | tojson }}</script>
+
+
+    {% if ofi.rows %}
+    <!-- Main Table Container (Stitch OFI Log Layout) -->
+    <section class="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
+        <!-- Table Top Bar -->
+        <div
+            class="px-gutter-lg py-gutter-md border-b border-border flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <span
+                    class="rounded-full bg-primary-tint text-primary-hover px-2.5 py-0.5 font-label text-label-sm font-semibold">
+                    Sheet {{ ofi.sheet_name or 'OFI' }}
+                </span>
+                <h2 class="font-headline text-title-md text-on-surface">
+                    Daftar Temuan &amp; Tindak Lanjut Perbaikan
+                </h2>
+            </div>
+            <span class="font-label text-label-sm text-slate tabular-nums">
+                {{ ofi.start_index }}–{{ ofi.end_index }} dari {{ ofi.total_filtered }} item{% if can_edit %} · Ubah
+                status langsung pada kolom Status{% endif %}
+            </span>
+        </div>
+
+        <!-- Desktop Table -->
+        <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr
+                        class="border-b border-border bg-canvas/60 font-label text-[11px] uppercase tracking-wider text-slate">
+                        <th class="py-3 pl-gutter-lg pr-3 w-12">No</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Tanggal</th>
+                        <th class="py-3 px-3 whitespace-nowrap">OFI</th>
+                        <th class="py-3 px-3 min-w-[240px]">Gap &amp; Improvement</th>
+                        <th class="py-3 px-3 min-w-[170px]">Tujuan</th>
+                        <th class="py-3 px-3 whitespace-nowrap">PIC</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Status</th>
+                        <th class="py-3 px-3 min-w-[200px]">Keterangan</th>
+                        {% if can_edit %}
+                        <th class="py-3 pl-3 pr-gutter-lg text-right whitespace-nowrap">Aksi</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-border text-sm">
+                    {% for row in ofi.rows %}
+                    <tr data-row="{{ row | tojson | forceescape }}" @click="openDetail(JSON.parse($el.dataset.row))"
+                        class="hover:bg-canvas/70 transition-colors cursor-pointer align-top">
+                        <td
+                            class="py-3 pl-gutter-lg pr-3 font-label text-label-md font-semibold text-primary-hover tabular-nums">
+                            {{ row.no }}
+                        </td>
+                        <td class="py-3 px-3 font-body text-label-md text-charcoal whitespace-nowrap tabular-nums">
+                            {{ row.tanggal_display }}
+                        </td>
+                        <td class="py-3 px-3 font-title text-label-lg text-on-surface whitespace-nowrap tabular-nums">
+                            {{- row.opportunity_for_improvement or '—' -}}
+                        </td>
+                        <td class="py-3 px-3 space-y-1">
+                            {% if row.gap %}
+                            <p class="font-body text-xs text-slate whitespace-pre-line leading-snug"><strong
+                                    class="font-semibold text-charcoal">Gap:</strong> {{- ' ' ~ row.gap -}}</p>
+                            {% endif %}
+                            {% if row.improvement %}
+                            <p class="font-body text-xs text-charcoal whitespace-pre-line leading-snug"><strong
+                                    class="font-semibold text-on-surface">Improvement:</strong> {{- ' ' ~
+                                row.improvement -}}</p>
+                            {% endif %}
+                            {% if not row.gap and not row.improvement %}
+                            <span class="text-xs text-slate">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 px-3 font-body text-xs text-charcoal whitespace-pre-line leading-snug">{{-
+                            row.tujuan or '—' -}}</td>
+                        <td class="py-3 px-3 font-body text-label-md text-on-surface whitespace-nowrap">
+                            {{ row.pic or '—' }}
+                        </td>
+                        <td class="py-3 px-3 whitespace-nowrap" @click.stop>
+                            {% if can_edit %}
+                            <select aria-label="Status OFI baris {{ row.no }}"
+                                @change="toggleStatus({{ row.rowNumber }}, '{{ row.id }}', $event.target.value)"
+                                class="rounded-full border pl-2.5 pr-7 py-0.5 font-label text-label-sm font-semibold cursor-pointer focus:border-primary focus:ring-primary/20 {{ ofi_status_cls(row.status_tone) }}">
+                                {% for st in ofi.status_options %}
+                                <option value="{{ st }}" {% if row.status==st %}selected{% endif %}>{{ st }}</option>
+                                {% endfor %}
+                            </select>
+                            {% else %}
+                            <span
+                                class="inline-flex rounded-full border px-2.5 py-0.5 font-label text-label-sm font-semibold {{ ofi_status_cls(row.status_tone) }}">
+                                {{ row.status }}
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 px-3 font-body text-xs text-slate whitespace-pre-line leading-snug">{{-
+                            row.keterangan or '—' -}}</td>
+                        {% if can_edit %}
+                        <td class="py-3 pl-3 pr-gutter-lg text-right whitespace-nowrap" @click.stop>
+                            <div class="inline-flex items-center gap-1">
+                                <button type="button" data-row="{{ row | tojson | forceescape }}"
+                                    @click.stop="openEdit(JSON.parse($el.dataset.row))" title="Edit OFI"
+                                    aria-label="Edit OFI"
+                                    class="w-7 h-7 rounded-full hover:bg-primary-tint text-charcoal hover:text-primary-hover inline-flex items-center justify-center transition-colors">
+                                    <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+                                </button>
+                                <button type="button" data-row="{{ row | tojson | forceescape }}"
+                                    @click.stop="promptDelete(JSON.parse($el.dataset.row))" title="Hapus OFI"
+                                    aria-label="Hapus OFI"
+                                    class="w-7 h-7 rounded-full hover:bg-danger/10 text-slate hover:text-danger inline-flex items-center justify-center transition-colors">
+                                    <span class="material-symbols-outlined text-label-lg"
+                                        aria-hidden="true">delete</span>
+                                </button>
+                            </div>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+
+        <!-- Mobile Card View -->
+        <div class="md:hidden divide-y divide-border">
+            {% for row in ofi.rows %}
+            <article data-row="{{ row | tojson | forceescape }}" @click="openDetail(JSON.parse($el.dataset.row))"
+                class="p-gutter-md flex flex-col gap-2.5 cursor-pointer">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-label text-label-sm font-semibold text-primary-hover tabular-nums">
+                        #{{ row.no }} · {{ row.tanggal_display }}
+                    </span>
+                    <div @click.stop>
+                        {% if can_edit %}
+                        <select aria-label="Status OFI {{ row.no }}"
+                            @change="toggleStatus({{ row.rowNumber }}, '{{ row.id }}', $event.target.value)"
+                            class="rounded-full border pl-2.5 pr-7 py-0.5 font-label text-label-sm font-semibold {{ ofi_status_cls(row.status_tone) }}">
+                            {% for st in ofi.status_options %}
+                            <option value="{{ st }}" {% if row.status==st %}selected{% endif %}>{{ st }}</option>
+                            {% endfor %}
+                        </select>
+                        {% else %}
+                        <span
+                            class="rounded-full border px-2.5 py-0.5 font-label text-label-sm font-semibold {{ ofi_status_cls(row.status_tone) }}">
+                            {{ row.status }}
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <h3 class="font-title text-title-sm text-on-surface leading-snug whitespace-pre-line">{{-
+                    row.opportunity_for_improvement or '-' -}}</h3>
+                {% if row.gap %}
+                <p class="font-body text-xs text-slate whitespace-pre-line leading-snug"><strong
+                        class="font-semibold text-charcoal">Gap:</strong> {{- ' ' ~ row.gap -}}</p>
+                {% endif %}
+                {% if row.improvement %}
+                <p class="font-body text-xs text-charcoal whitespace-pre-line leading-snug"><strong
+                        class="font-semibold text-on-surface">Improvement:</strong> {{- ' ' ~ row.improvement -}}</p>
+                {% endif %}
+                {% if row.tujuan %}
+                <p class="font-body text-xs text-charcoal whitespace-pre-line leading-snug"><strong
+                        class="font-semibold text-on-surface">Tujuan:</strong> {{- ' ' ~ row.tujuan -}}</p>
+                {% endif %}
+                {% if row.keterangan %}
+                <p class="font-body text-xs text-slate whitespace-pre-line leading-snug"><strong
+                        class="font-semibold text-charcoal">Keterangan:</strong> {{- ' ' ~ row.keterangan -}}</p>
+                {% endif %}
+
+
+
+                <div class="flex items-center justify-between pt-1">
+                    <span class="font-body text-xs text-charcoal">
+                        PIC: <strong class="font-medium text-on-surface">{{ row.pic or '—' }}</strong>
+                    </span>
+                    {% if can_edit %}
+                    <div class="flex items-center gap-1" @click.stop>
+                        <button type="button" data-row="{{ row | tojson | forceescape }}"
+                            @click.stop="openEdit(JSON.parse($el.dataset.row))"
+                            class="px-2.5 py-1 rounded-full border border-border text-xs font-label text-charcoal">Edit</button>
+                        <button type="button" data-row="{{ row | tojson | forceescape }}"
+                            @click.stop="promptDelete(JSON.parse($el.dataset.row))"
+                            class="px-2.5 py-1 rounded-full border border-danger/30 text-xs font-label text-danger">Hapus</button>
+                    </div>
+                    {% endif %}
+                </div>
+
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% if ofi.total_pages > 1 %}
+    <div
+        class="px-gutter-lg py-gutter-sm bg-surface border border-border rounded-xl flex items-center justify-between gap-gutter-sm text-xs">
+        <span class="font-label text-slate tabular-nums">
+            Hal <strong class="text-on-surface font-semibold">{{ ofi.page }}</strong> / {{ ofi.total_pages }} · {{
+            ofi.total_filtered }} item
+        </span>
+        <div class="flex items-center gap-1.5">
+            <button type="button" @click="goToPage({{ ofi.page - 1 }})" {% if ofi.page <=1 %}disabled{% endif %}
+                class="px-3 py-1 rounded-full border border-border bg-canvas hover:bg-surface-subtle disabled:opacity-40 font-label text-charcoal">
+                Sebelumnya
+            </button>
+            <button type="button" @click="goToPage({{ ofi.page + 1 }})" {% if ofi.page>= ofi.total_pages %}disabled{%
+                endif %}
+                class="px-3 py-1 rounded-full border border-border bg-canvas hover:bg-surface-subtle disabled:opacity-40
+                font-label text-charcoal">
+                Berikutnya
+            </button>
+        </div>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div
+        class="bg-surface border border-border rounded-xl p-gutter-xl text-center flex flex-col items-center gap-gutter-sm shadow-sm">
+        <span class="material-symbols-outlined text-headline-lg text-slate" aria-hidden="true">lightbulb</span>
+        <p class="font-title text-title-md text-on-surface">Tidak ada data OFI yang cocok</p>
+        <p class="font-body text-label-md text-slate max-w-md">
+            {% if ofi.filters.year != 'Semua' or ofi.filters.status != 'Semua' or ofi.filters.q %}
+            Coba ubah filter Status, Tahun, atau kata kunci pencarian di atas.
+            {% else %}
+            Klik tombol <strong class="text-on-surface">Catat OFI Baru</strong> untuk menambahkan catatan Opportunity
+            For Improvement.
+            {% endif %}
+        </p>
+    </div>
+    {% endif %}
+</div>

@@ -1,0 +1,55 @@
+# Python environment and cache
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+.clasp.json
+credentials.json
+service-account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# SQLite database, operational data, and backups
+data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+backup/
+backups/
+exports/
+*.log
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+
+# Internal documentation and design source
+/docs/
+*.docx
+*.pdf
+*.figcraft
+/ver4_dcs_portal_design_system_google_stitch (1).md
+~$*
+
+# OS, editor, and temporary files
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+.gemini_scratch*
+

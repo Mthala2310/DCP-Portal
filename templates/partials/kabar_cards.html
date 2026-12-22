@@ -1,0 +1,87 @@
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-xs mb-gutter-lg border-b border-border pb-gutter-sm">
+  <p class="font-label text-label-md text-charcoal tabular-nums">
+    Menampilkan {{ articles|length }} artikel
+  </p>
+  <div class="flex flex-wrap items-center gap-gutter-md">
+    <a href="/jadwal-pemeliharaan"
+       class="inline-flex items-center gap-gutter-xs font-label text-label-md text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">calendar_month</span>
+      <span>Lihat Jadwal Pemeliharaan</span>
+    </a>
+    <a href="/status-layanan"
+       class="inline-flex items-center gap-gutter-xs font-label text-label-md text-charcoal hover:text-primary-hover transition-colors duration-micro-interaction">
+      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">monitoring</span>
+      <span>Cek Status Layanan</span>
+    </a>
+  </div>
+</div>
+
+{% if articles %}
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-gutter-lg gap-y-gutter-xl items-stretch">
+  {% for item in articles %}
+  <article class="group h-full flex flex-col justify-between gap-gutter-md pb-gutter-md border-b border-border">
+    <div class="flex flex-col gap-gutter-sm">
+      <a href="{{ item.href }}" class="block aspect-[16/10] rounded-xl bg-surface-subtle overflow-hidden border border-border/60">
+        <img src="{{ item.image }}"
+             alt="{{ item.image_alt }}"
+             class="w-full h-full object-cover transition-transform duration-component-transition group-hover:scale-105"
+             loading="lazy">
+      </a>
+
+      <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs">
+        <span class="font-label text-label-sm uppercase text-primary-hover">
+          {{ item.badge }}
+        </span>
+        <span class="font-label text-label-md text-slate tabular-nums">
+          {{ item.date }}
+        </span>
+      </div>
+
+      <h2 class="font-title text-title-lg text-on-surface text-balance">
+        <a href="{{ item.href }}" class="hover:text-primary-hover transition-colors duration-micro-interaction">
+          {{ item.title }}
+        </a>
+      </h2>
+      <p class="font-body text-body-md text-on-surface-muted line-clamp-2">
+        {{ item.summary }}
+      </p>
+    </div>
+
+    <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs">
+      <span class="font-label text-label-md text-slate truncate">
+        {{ item.app_name or 'Dept. IT DCP' }}
+      </span>
+      <a href="{{ item.href }}"
+         class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary-hover hover:text-ink transition-colors duration-micro-interaction shrink-0">
+        <span>{{ item.cta_label }}</span>
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="border-y border-border py-section text-center flex flex-col items-center gap-gutter-md">
+  <div class="w-12 h-12 rounded-full bg-primary-tint text-primary-hover flex items-center justify-center">
+    <span class="material-symbols-outlined text-headline-md" aria-hidden="true">article</span>
+  </div>
+  <div>
+    <h2 class="font-title text-title-md text-on-surface mb-gutter-xs">Artikel Tidak Ditemukan</h2>
+    <p class="font-body text-body-md text-on-surface-muted max-w-md">
+      {% if query %}
+        Tidak ada kabar atau panduan yang cocok dengan "<span class="font-semibold text-on-surface">{{ query }}</span>"{% if selected_category and selected_category != 'Semua' %} di kategori <span class="font-semibold text-on-surface">{{ selected_category }}</span>{% endif %}.
+      {% else %}
+        Belum ada artikel pada kategori <span class="font-semibold text-on-surface">{{ selected_category }}</span>.
+      {% endif %}
+    </p>
+  </div>
+  <button type="button"
+          hx-get="/partials/kabar-list?category=Semua"
+          hx-target="#kabar-cards-container"
+          @click="$dispatch('reset-kabar-filters')"
+          class="inline-flex items-center gap-gutter-xs rounded-full bg-ink hover:bg-charcoal text-on-ink px-gutter-lg py-gutter-sm font-label text-label-md transition-colors duration-micro-interaction active:scale-95">
+    <span class="material-symbols-outlined text-title-md" aria-hidden="true">restart_alt</span>
+    <span>Tampilkan Semua Kabar</span>
+  </button>
+</div>
+{% endif %}

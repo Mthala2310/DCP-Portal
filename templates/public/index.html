@@ -1,0 +1,386 @@
+{% extends "base.html" %}
+
+{% block title %}Beranda Portal — DCP Portal | IT Application Service Dept. DCP{% endblock %}
+
+{% block content %}
+<div id="beranda">
+
+  <!-- Section 1: Hero Banner Slider (3 Full-Width 16:9 Slides, Alpine.js) -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-md md:pt-gutter-lg pb-gutter-xl"
+           x-data="{
+             slide: 0,
+             total: {{ portal.hero_slides|length }},
+             timer: null,
+             start() { this.timer = setInterval(() => this.next(), 6500); },
+             stop() { if (this.timer) clearInterval(this.timer); },
+             next() { this.slide = (this.slide + 1) % this.total; },
+             prev() { this.slide = (this.slide + this.total - 1) % this.total; }
+           }"
+           x-init="start()"
+           @mouseenter="stop()"
+           @mouseleave="start()">
+    <div class="relative rounded-xl overflow-hidden border border-border shadow-sm bg-ink min-h-[460px] md:aspect-[16/9] md:max-h-[560px] w-full flex items-center">
+      <img src="{{ portal.hero_slides[0].image }}"
+           alt="{{ portal.hero_slides[0].image_alt }}"
+           class="absolute inset-0 w-full h-full object-cover">
+      <div class="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/75 to-ink/30"></div>
+
+      <!-- Slides -->
+      <div class="relative z-10 w-full px-gutter-lg md:px-gutter-xl py-gutter-xl max-w-3xl">
+        {% for s in portal.hero_slides %}
+        <div x-show="slide === {{ s.id }}"
+             x-transition:enter="transition ease-out duration-component-transition"
+             x-transition:enter-start="opacity-0 translate-y-2"
+             x-transition:enter-end="opacity-100 translate-y-0"
+             class="flex flex-col gap-gutter-md">
+          <span class="inline-flex items-center gap-gutter-xs self-start rounded-full bg-surface text-primary-hover px-gutter-md py-gutter-xs font-label text-label-sm uppercase">
+            <span class="w-2 h-2 rounded-full bg-success animate-pulse" aria-hidden="true"></span>
+            <span>{{ s.badge }}</span>
+          </span>
+
+          <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-ink text-balance">
+            {{ s.headline }}
+          </h1>
+          <p class="font-body text-body-md md:text-body-lg text-surface-subtle max-w-prose text-pretty">
+            {{ s.subtitle }}
+          </p>
+
+          <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
+            <a href="{{ s.primary_cta.href }}"
+               class="inline-flex items-center justify-center rounded-full bg-primary hover:bg-primary-hover text-on-ink px-gutter-lg py-3 font-label text-label-lg transition-all duration-micro-interaction active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              {{ s.primary_cta.label }}
+            </a>
+            <a href="{{ s.secondary_cta.href }}"
+               class="inline-flex items-center justify-center rounded-full bg-surface hover:bg-surface-subtle text-on-surface border border-border px-gutter-lg py-3 font-label text-label-lg transition-all duration-micro-interaction active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-surface">
+              {{ s.secondary_cta.label }}
+            </a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Slider Controls -->
+      <div class="absolute bottom-gutter-md md:bottom-gutter-lg right-gutter-md md:right-gutter-xl z-20 flex items-center gap-gutter-md">
+        <div class="flex items-center gap-gutter-xs">
+          {% for s in portal.hero_slides %}
+          <button type="button"
+                  @click="slide = {{ s.id }}"
+                  aria-label="Slide {{ loop.index }}"
+                  :class="slide === {{ s.id }} ? 'w-8 bg-primary' : 'w-2.5 bg-surface/60 hover:bg-surface'"
+                  class="h-2.5 rounded-full transition-all duration-micro-interaction"></button>
+          {% endfor %}
+        </div>
+        <div class="hidden sm:flex items-center gap-gutter-xs">
+          <button type="button" @click="prev()" aria-label="Slide sebelumnya"
+                  class="w-9 h-9 rounded-full bg-surface/90 hover:bg-surface text-on-surface flex items-center justify-center transition-colors duration-micro-interaction active:scale-95">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_left</span>
+          </button>
+          <button type="button" @click="next()" aria-label="Slide berikutnya"
+                  class="w-9 h-9 rounded-full bg-surface/90 hover:bg-surface text-on-surface flex items-center justify-center transition-colors duration-micro-interaction active:scale-95">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_right</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: Strip Akses Cepat (BNI-Style Horizontal Scrollable Carousel with Floating Icon Badges) -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-section"
+           x-data="{
+             canLeft: false,
+             canRight: true,
+             updateArrows() {
+               const el = this.$refs.qlTrack;
+               if (!el) return;
+               this.canLeft = el.scrollLeft > 8;
+               this.canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 8;
+             },
+             scrollCards(dir) {
+               const el = this.$refs.qlTrack;
+               if (!el) return;
+               el.scrollBy({ left: dir * 300, behavior: 'smooth' });
+             }
+           }"
+           x-init="$nextTick(() => updateArrows())"
+           @resize.window.debounce.100ms="updateArrows()">
+    <p class="font-body text-body-md text-slate text-center mb-gutter-md" data-aos="fade-up">
+      Beragam kemudahan akses layanan dan informasi operasional Dept. IT DCP.
+    </p>
+
+    <div class="relative">
+      <button type="button"
+              @click="scrollCards(-1)"
+              :disabled="!canLeft"
+              aria-label="Geser kartu akses cepat ke kiri"
+              :class="canLeft ? 'opacity-100 hover:bg-primary-hover cursor-pointer' : 'opacity-35 cursor-default'"
+              class="hidden md:flex items-center justify-center absolute -left-2 lg:-left-4 top-[56%] -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-ink text-on-ink shadow-md transition-all duration-micro-interaction active:scale-95">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_left</span>
+      </button>
+
+      <div x-ref="qlTrack"
+           @scroll.passive="updateArrows()"
+           class="flex gap-gutter-md overflow-x-auto scroll-smooth snap-x snap-mandatory no-scrollbar pt-2 pb-4 px-1 md:px-6 items-stretch">
+        {% for ql in portal.quick_links %}
+        <a href="{{ ql.href }}"
+           data-aos="fade-up"
+           data-aos-delay="{{ (loop.index0 % 4) * 70 }}"
+           class="group relative mt-6 w-[250px] sm:w-[270px] shrink-0 snap-start bg-surface border border-border rounded-xl p-gutter-lg pt-gutter-xl shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-micro-interaction flex flex-col justify-between gap-gutter-md">
+          <div class="absolute -top-5 left-gutter-lg w-11 h-11 rounded-lg bg-primary-tint text-primary-hover flex items-center justify-center shadow-sm transition-transform duration-micro-interaction group-hover:scale-105">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">{{ ql.icon }}</span>
+          </div>
+          <div>
+            <h2 class="font-title text-title-md text-on-surface mb-gutter-xs">{{ ql.title }}</h2>
+            <p class="font-body text-label-md text-on-surface-muted line-clamp-3">{{ ql.subtitle }}</p>
+          </div>
+          <span class="font-label text-label-md text-primary-hover underline underline-offset-4 decoration-primary/60 group-hover:text-ink transition-colors duration-micro-interaction self-start">
+            {{ ql.cta_label or 'Selengkapnya' }}
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+
+      <button type="button"
+              @click="scrollCards(1)"
+              :disabled="!canRight"
+              aria-label="Geser kartu akses cepat ke kanan"
+              :class="canRight ? 'opacity-100 hover:bg-primary-hover cursor-pointer' : 'opacity-35 cursor-default'"
+              class="hidden md:flex items-center justify-center absolute -right-2 lg:-right-4 top-[56%] -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-ink text-on-ink shadow-md transition-all duration-micro-interaction active:scale-95">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_right</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Section 3: Showcase Katalog Aplikasi (6 Featured 4:3 Cards) -->
+  <section id="katalog-aplikasi" class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-section">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md mb-gutter-xl" data-aos="fade-up">
+      <div>
+        <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">Katalog Aplikasi Bisnis</span>
+        <h2 class="font-headline text-headline-md md:text-headline-lg text-on-surface text-balance">Layanan Digital yang Kami Jaga Setiap Hari</h2>
+      </div>
+      <a href="/aplikasi" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary-hover hover:text-ink transition-colors duration-micro-interaction shrink-0">
+        <span>Lihat Semua Aplikasi</span>
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
+      {% for app in portal.applications %}
+      <article data-aos="fade-up"
+               data-aos-delay="{{ (loop.index0 % 3) * 100 }}"
+               class="h-full bg-surface border border-border rounded-lg overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-micro-interaction flex flex-col">
+        <div class="relative aspect-[4/3] bg-surface-subtle overflow-hidden">
+          <img src="{{ app.image }}"
+               alt="{{ app.image_alt }}"
+               class="w-full h-full object-cover"
+               loading="lazy">
+          <span class="absolute top-gutter-md left-gutter-md bg-primary text-on-ink font-label text-label-sm uppercase px-gutter-md py-gutter-xs rounded-full shadow-sm">
+            {{ app.category }}
+          </span>
+        </div>
+        <div class="p-gutter-lg flex-1 flex flex-col justify-between gap-gutter-md">
+          <div>
+            <h3 class="font-title text-title-lg text-on-surface mb-gutter-xs">{{ app.name }}</h3>
+            <p class="font-body text-body-md text-on-surface-muted line-clamp-2">{{ app.summary }}</p>
+          </div>
+          <div class="flex items-center justify-between pt-gutter-sm border-t border-border">
+            <span class="font-label text-label-md text-slate">PIC: {{ app.main_pic }}</span>
+            <a href="{{ app.href }}" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+              <span>Cek Selengkapnya</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Section 4: Spotlight Kapabilitas DCP (Split Left-Right + 4 Interactive Tabs via Alpine.js) -->
+  <section id="spotlight-kapabilitas"
+           class="bg-surface border-y border-border py-section"
+           x-data="{ activeTab: 0 }">
+    <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg">
+      <div class="max-w-2xl mb-gutter-xl" data-aos="fade-up">
+        <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">Kapabilitas Inti Divisi</span>
+        <h2 class="font-headline text-headline-md md:text-headline-lg text-on-surface mb-gutter-sm text-balance">Standar Layanan ITIL yang Menjaga Kontinuitas Bisnis</h2>
+      </div>
+
+      <!-- 4 Interactive Tabs -->
+      <div role="tablist" aria-label="Pilar Kapabilitas DCP" class="flex flex-wrap items-center gap-gutter-sm mb-gutter-xl">
+        {% for cap in portal.capabilities %}
+        <button type="button"
+                role="tab"
+                @click="activeTab = {{ cap.id }}"
+                :aria-selected="activeTab === {{ cap.id }}"
+                :class="activeTab === {{ cap.id }}
+                  ? 'bg-primary text-on-ink'
+                  : 'bg-surface-subtle text-on-surface-muted hover:bg-primary-tint hover:text-primary-hover'"
+                class="rounded-full px-gutter-lg py-gutter-sm font-label text-label-lg transition-colors duration-micro-interaction active:scale-95">
+          {{ cap.tab_label }}
+        </button>
+        {% endfor %}
+      </div>
+
+      <!-- Split Content -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+        <div class="lg:col-span-6" data-aos="fade-up">
+          <div class="rounded-xl overflow-hidden border border-border bg-canvas aspect-[4/3]">
+            <img src="{{ portal.spotlight_image }}"
+                 alt="{{ portal.spotlight_image_alt }}"
+                 class="w-full h-full object-cover"
+                 loading="lazy">
+          </div>
+        </div>
+
+        <div class="lg:col-span-6">
+          {% for cap in portal.capabilities %}
+          <div x-show="activeTab === {{ cap.id }}"
+               x-transition:enter="transition ease-out duration-component-transition"
+               x-transition:enter-start="opacity-0 translate-y-2"
+               x-transition:enter-end="opacity-100 translate-y-0"
+               class="flex flex-col gap-gutter-md">
+            <h3 class="font-headline text-headline-md text-on-surface">{{ cap.title }}</h3>
+            <p class="font-body text-body-lg text-on-surface-muted text-pretty">{{ cap.description }}</p>
+            <ul class="flex flex-col gap-gutter-sm">
+              {% for bullet in cap.highlights %}
+              <li class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-primary-hover text-title-md mt-0.5 shrink-0" aria-hidden="true">check_circle</span>
+                <span class="font-body text-body-md text-on-surface">{{ bullet }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+            <div class="pt-gutter-sm">
+              <a href="{{ cap.cta_href }}" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+                <span>{{ cap.cta_label }}</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+              </a>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 5: Strip Komitmen Layanan & Pilar Kesiapan (4 Angka Kunci Dept. IT DCP) -->
+  <section id="komitmen-layanan" class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg py-section" data-aos="fade-up">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md mb-gutter-xl">
+      <div>
+        <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">Standar Kesiapan Layanan</span>
+        <h2 class="font-headline text-headline-md md:text-headline-lg text-on-surface text-balance">Komitmen Operasional Dept. IT DCP</h2>
+      </div>
+      <a href="/tentang/peran-dan-tata-kelola"
+         class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary-hover hover:text-ink transition-colors duration-micro-interaction shrink-0">
+        <span>Pelajari Tata Kelola</span>
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-gutter-xl gap-y-gutter-lg border-y border-border py-gutter-xl">
+      {% for item in portal.commitment_highlights %}
+      <div class="flex flex-col justify-between gap-gutter-md lg:pl-gutter-lg lg:first:pl-0 lg:border-l lg:first:border-l-0 border-border">
+        <div>
+          <p class="font-display text-headline-lg text-primary-hover tabular-nums mb-gutter-xs">
+            {{ item.metric }}
+          </p>
+          <h3 class="font-title text-title-md text-on-surface mb-gutter-xs">
+            {{ item.title }}
+          </h3>
+          <p class="font-body text-body-md text-on-surface-muted text-pretty">
+            {{ item.description }}
+          </p>
+        </div>
+        <a href="{{ item.href }}"
+           class="inline-flex items-center gap-gutter-xs font-label text-label-md text-charcoal hover:text-primary-hover transition-colors duration-micro-interaction self-start">
+          <span>{{ item.link_label }}</span>
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Section 6: Kabar, Pengumuman & Edukasi (Tabbed 16:10 Photo Grid via Alpine.js) -->
+  <section id="kabar-status"
+           class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-section"
+           x-data="{ newsTab: 0 }">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md mb-gutter-xl" data-aos="fade-up">
+      <div>
+        <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">Kabar &amp; Pengumuman</span>
+        <h2 class="font-headline text-headline-md md:text-headline-lg text-on-surface">Info Rilis, Jadwal &amp; Edukasi Layanan</h2>
+      </div>
+
+      <div role="tablist" aria-label="Kategori Kabar DCP" class="flex flex-wrap items-center gap-gutter-sm">
+        {% for tab in portal.news_tabs %}
+        <button type="button"
+                role="tab"
+                @click="newsTab = {{ tab.id }}"
+                :aria-selected="newsTab === {{ tab.id }}"
+                :class="newsTab === {{ tab.id }}
+                  ? 'bg-ink text-on-ink border-ink'
+                  : 'bg-surface border-border text-on-surface-muted hover:text-primary-hover'"
+                class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-lg transition-colors duration-micro-interaction active:scale-95">
+          {{ tab.label }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% for tab in portal.news_tabs %}
+    <div x-show="newsTab === {{ tab.id }}"
+         x-transition:enter="transition ease-out duration-component-transition"
+         x-transition:enter-start="opacity-0 translate-y-2"
+         x-transition:enter-end="opacity-100 translate-y-0"
+         class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+      {% for item in tab["items"] %}
+      <article data-aos="fade-up"
+               data-aos-delay="{{ loop.index0 * 100 }}"
+               class="h-full bg-surface border border-border rounded-lg overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-micro-interaction flex flex-col">
+        <div class="aspect-[16/10] bg-surface-subtle overflow-hidden">
+          <img src="{{ item.image }}"
+               alt="{{ item.image_alt }}"
+               class="w-full h-full object-cover"
+               loading="lazy">
+        </div>
+        <div class="p-gutter-lg flex-1 flex flex-col justify-between gap-gutter-md">
+          <div>
+            <div class="flex items-center justify-between gap-gutter-sm mb-gutter-sm">
+              <span class="font-label text-label-sm uppercase px-gutter-sm py-gutter-xs rounded-full bg-primary-tint text-primary-hover">{{ item.badge }}</span>
+              <span class="font-label text-label-md text-slate tabular-nums">{{ item.date }}</span>
+            </div>
+            <h3 class="font-title text-title-md text-on-surface mb-gutter-xs">{{ item.title }}</h3>
+            <p class="font-body text-body-md text-on-surface-muted line-clamp-2">{{ item.summary }}</p>
+          </div>
+          <a href="{{ item.href }}" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+            <span>{{ item.cta_label }}</span>
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </article>
+      {% else %}
+      <p class="col-span-full py-gutter-lg text-on-surface-muted font-body">Belum ada informasi yang dipublikasikan dalam kategori ini.</p>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </section>
+
+  <!-- Section 7: Banner CTA Bantuan -->
+  <section id="bantuan" class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-section" data-aos="fade-up">
+    <div class="bg-ink text-on-ink rounded-xl p-gutter-lg md:p-gutter-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-gutter-lg">
+      <div class="max-w-2xl">
+        <span class="font-label text-label-sm uppercase text-primary block mb-gutter-xs">Pusat Bantuan &amp; Eskalasi</span>
+        <h2 class="font-headline text-headline-md md:text-headline-lg text-on-ink mb-gutter-xs">Butuh Dukungan Aplikasi?</h2>
+        <p class="font-body text-body-md md:text-body-lg text-surface-subtle">
+          Pelajari alur pelaporan kendala, cek FAQ operasional, atau hubungi PIC aplikasi sesuai SLA resmi divisi.
+        </p>
+      </div>
+      <a href="/bantuan"
+         class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary hover:bg-primary-hover text-on-ink px-gutter-lg py-3 transition-all duration-micro-interaction active:scale-95 shrink-0">
+        <span class="font-label text-label-lg">Buka Bantuan &amp; FAQ</span>
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+  </section>
+
+</div>
+{% endblock %}

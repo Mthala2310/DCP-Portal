@@ -1,0 +1,462 @@
+{% extends "base.html" %}
+
+{% block title %}User Management — Workspace DCP Portal{% endblock %}
+
+{% block content %}
+<script id="users-init" type="application/json">{{ {
+  "role": um.filters.role,
+  "status": um.filters.status,
+  "q": um.filters.q,
+  "page": um.page,
+  "role_filters": um.role_filters,
+  "status_filters": um.status_filters,
+  "role_options": um.role_options,
+  "status_options": um.status_options,
+  "current_user_id": current_user.user_id
+} | tojson }}</script>
+
+<div id="workspace-users" x-data="{
+       role: 'Semua',
+       status: 'Semua',
+       q: '',
+       page: 1,
+       currentUserId: '',
+       roleFilters: ['Semua', 'Admin', 'Viewer'],
+       statusFilters: ['Semua', 'Active', 'Inactive'],
+       roleOptions: ['Admin', 'Viewer'],
+       statusOptions: ['Active', 'Inactive'],
+       isLoading: false,
+       drawerOpen: false,
+       drawerMode: 'create',
+       deleteOpen: false,
+       deleteTarget: null,
+       showPassCreate: false,
+       showPassEdit: false,
+       form: {
+         user_id: '',
+         username: '',
+         nama_lengkap: '',
+         role: 'Viewer',
+         status: 'Active',
+         password: ''
+       },
+       toastOpen: false,
+       toastMsg: '',
+       toastTimer: null,
+       init() {
+         try {
+           const cfg = JSON.parse(document.getElementById('users-init').textContent);
+           this.role = cfg.role || 'Semua';
+           this.status = cfg.status || 'Semua';
+           this.q = cfg.q || '';
+           this.page = Number(cfg.page || 1);
+           this.currentUserId = cfg.current_user_id || '';
+           if (Array.isArray(cfg.role_filters)) this.roleFilters = cfg.role_filters;
+           if (Array.isArray(cfg.status_filters)) this.statusFilters = cfg.status_filters;
+           if (Array.isArray(cfg.role_options)) this.roleOptions = cfg.role_options;
+           if (Array.isArray(cfg.status_options)) this.statusOptions = cfg.status_options;
+         } catch (e) {}
+       },
+       syncMeta() {
+         try {
+           const el = document.getElementById('users-meta-payload');
+           if (!el) return;
+           const meta = JSON.parse(el.textContent);
+           if (meta.filters) {
+             this.role = meta.filters.role || 'Semua';
+             this.status = meta.filters.status || 'Semua';
+           }
+           if (Array.isArray(meta.role_filters)) this.roleFilters = meta.role_filters;
+           if (Array.isArray(meta.status_filters)) this.statusFilters = meta.status_filters;
+           if (meta.page) this.page = Number(meta.page);
+         } catch (e) {}
+       },
+       hasActiveFilters() {
+         return this.role !== 'Semua' || this.status !== 'Semua' || (this.q && this.q.trim() !== '');
+       },
+       refreshUsers(resetPage = true) {
+         if (resetPage) this.page = 1;
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('GET', '/workspace/partials/users', {
+             target: '#users-live-region',
+             swap: 'outerHTML',
+             values: {
+               role: this.role,
+               status: this.status,
+               q: this.q,
+               page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       resetFilters() {
+         this.role = 'Semua';
+         this.status = 'Semua';
+         this.q = '';
+         this.refreshUsers(true);
+       },
+       goToPage(p) {
+         this.page = Number(p || 1);
+         this.refreshUsers(false);
+       },
+       exportHref() {
+         const params = new URLSearchParams({
+           role: this.role,
+           status: this.status,
+           q: this.q
+         });
+         return '/workspace/settings/users/export.xlsx?' + params.toString();
+       },
+       openCreate() {
+         this.drawerMode = 'create';
+         this.showPassCreate = false;
+         this.form = {
+           user_id: '',
+           username: '',
+           nama_lengkap: '',
+           role: 'Viewer',
+           status: 'Active',
+           password: ''
+         };
+         this.drawerOpen = true;
+       },
+       openEdit(row) {
+         if (!row) return;
+         this.drawerMode = 'edit';
+         this.showPassEdit = false;
+         this.form = {
+           user_id: row.user_id || '',
+           username: row.username || '',
+           nama_lengkap: row.nama_lengkap || '',
+           role: row.role === 'Admin' ? 'Admin' : 'Viewer',
+           status: row.status || 'Active',
+           password: ''
+         };
+         this.drawerOpen = true;
+       },
+       isEditingSelf() {
+         return this.drawerMode === 'edit' && this.form.user_id && this.form.user_id === this.currentUserId;
+       },
+       promptDelete(row) {
+         if (!row) return;
+         this.deleteTarget = row;
+         this.deleteOpen = true;
+       },
+       handleError(evt) {
+         this.isLoading = false;
+         let msg = 'Gagal memproses permintaan';
+         try {
+           const txt = evt && evt.detail && evt.detail.xhr ? evt.detail.xhr.responseText : '';
+           if (txt) {
+             const parsed = JSON.parse(txt);
+             if (parsed && parsed.detail) msg = parsed.detail;
+           }
+         } catch (e) {}
+         this.showToast(msg);
+       },
+       showToast(msg) {
+         this.toastMsg = msg || 'Perubahan akun tersimpan';
+         this.toastOpen = true;
+         if (this.toastTimer) clearTimeout(this.toastTimer);
+         this.toastTimer = setTimeout(() => { this.toastOpen = false; }, 3200);
+       }
+     }"
+    @htmx:before-request.window="if ($event.detail.elt && $event.detail.elt.closest('#workspace-users')) { isLoading = true; }"
+    @htmx:after-request.window="isLoading = false" @htmx:response-error.window="handleError($event)"
+    @workspace-toast.window="showToast($event.detail && $event.detail.message ? $event.detail.message : 'Berhasil diperbarui')"
+    @keydown.window.escape="drawerOpen = false; deleteOpen = false"
+    class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-section flex flex-col gap-gutter-lg">
+
+    <!-- 1. Clean Page Header -->
+<header
+        class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+        <div>
+            <span class="font-label text-label-sm uppercase text-primary-hover block mb-1 tabular-nums">
+                Settings · Admin Only · Dept. IT DCP · {{ um.today_label }}
+            </span>
+            <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface">
+                User Management
+            </h1>
+        </div>
+
+        <div role="group" aria-label="Aksi halaman" class="{{ workspace_toolbar }}">
+            <a :href="exportHref()" href="/workspace/settings/users/export.xlsx" hx-boost="false" title="Download Excel"
+                class="{{ workspace_toolbar_export }}">
+                <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
+                <span>Excel</span>
+            </a>
+
+            <button type="button" @click="openCreate()"
+                class="{{ workspace_toolbar_primary }}">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">person_add</span>
+                <span>Tambah Akun</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 2. Ringkas 1-Bar Search + 2 Filters (Role & Status Akun) -->
+    <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+        <div class="relative w-full sm:w-80">
+            <span
+                class="material-symbols-outlined text-label-lg text-slate absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true">search</span>
+            <input type="search" x-model="q" @input.debounce.300ms="refreshUsers(true)"
+                @keydown.enter.prevent="refreshUsers(true)" placeholder="Cari nama, username, atau User ID..."
+                aria-label="Cari pengguna"
+                class="w-full pl-9 pr-4 py-1.5 rounded-full border border-border bg-surface focus:border-primary focus:ring-primary/20 font-body text-label-md text-on-surface placeholder:text-slate">
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+            <select x-model="role" @change="refreshUsers(true)" aria-label="Filter Role"
+                class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[180px]">
+                <template x-for="r in roleFilters" :key="'um-role-' + r">
+                    <option :value="r" x-text="r === 'Semua' ? 'Semua Role' : r"></option>
+                </template>
+            </select>
+
+            <select x-model="status" @change="refreshUsers(true)" aria-label="Filter Status Akun"
+                class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[180px]">
+                <template x-for="s in statusFilters" :key="'um-status-' + s">
+                    <option :value="s" x-text="s === 'Semua' ? 'Semua Status' : s"></option>
+                </template>
+            </select>
+
+            <button type="button" x-show="hasActiveFilters()" x-cloak @click="resetFilters()"
+                class="font-label text-label-md text-primary-hover hover:text-ink shrink-0 transition-colors">
+                Reset
+            </button>
+        </div>
+    </div>
+
+    <!-- 3. HTMX Swappable Table + Loading Overlay -->
+    <div class="relative">
+        <div x-show="isLoading" x-cloak x-transition.opacity.duration.150ms
+            class="absolute inset-0 z-20 rounded-xl bg-canvas/70 backdrop-blur-[1px] flex items-start justify-center pt-14"
+            role="status" aria-live="polite">
+            <div
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border shadow-md font-label text-label-md text-on-surface">
+                <span class="material-symbols-outlined text-label-lg text-primary animate-spin"
+                    aria-hidden="true">progress_activity</span>
+                <span>Memuat akun...</span>
+            </div>
+        </div>
+        {% include "partials/workspace_users_content.html" %}
+    </div>
+
+    <!-- Slide-Over Drawer: Tambah Akun / Edit & Reset Password -->
+    <div x-show="drawerOpen" x-cloak class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+        role="dialog" aria-modal="true" aria-labelledby="um-drawer-title">
+        <div @click="drawerOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+
+        <div x-show="drawerOpen" x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+            x-transition:enter-end="translate-y-0 md:translate-x-0" x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="translate-y-0 md:translate-x-0"
+            x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+            class="relative z-10 w-full md:max-w-lg max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+                <div>
+                    <span class="font-label text-label-sm uppercase text-primary-hover">Database SQLite</span>
+                    <h2 id="um-drawer-title" class="font-title text-title-lg text-on-surface"
+                        x-text="drawerMode === 'edit' ? ('Edit Akun · ' + form.user_id) : 'Tambah Akun Baru'"></h2>
+                </div>
+                <button type="button" @click="drawerOpen = false" aria-label="Tutup form"
+                    class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+                </button>
+            </div>
+
+            <!-- Form Create (pakai x-show agar HTMX langsung ter-bind di DOM) -->
+            <form x-show="drawerMode === 'create'" hx-post="/workspace/settings/users/create"
+                hx-target="#users-live-region" hx-swap="outerHTML" hx-indicator="#um-create-spin"
+                @htmx:after-request="if($event.detail.successful){ drawerOpen = false; form.password = ''; }"
+                class="flex flex-col gap-gutter-md">
+                <input type="hidden" name="active_role" :value="role">
+                <input type="hidden" name="active_status" :value="status">
+                <input type="hidden" name="active_q" :value="q">
+
+                <div>
+                    <label for="um-c-nama" class="block font-label text-label-md text-on-surface mb-1">Nama
+                        Lengkap</label>
+                    <input id="um-c-nama" type="text" name="nama_lengkap" x-model="form.nama_lengkap"
+                        :required="drawerMode === 'create'" placeholder="Nama lengkap"
+                        class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+                </div>
+
+                <div>
+                    <label for="um-c-user" class="block font-label text-label-md text-on-surface mb-1">Username</label>
+                    <input id="um-c-user" type="text" name="username" x-model="form.username"
+                        :required="drawerMode === 'create'" placeholder="Username tanpa spasi"
+                        class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-mono text-label-md text-on-surface">
+                </div>
+
+                <div>
+                    <label for="um-c-pass" class="block font-label text-label-md text-on-surface mb-1">Password
+                        Awal</label>
+                    <div class="relative">
+                        <input id="um-c-pass" :type="showPassCreate ? 'text' : 'password'" name="password"
+                            x-model="form.password" :required="drawerMode === 'create'" minlength="6"
+                            placeholder="Minimal 6 karakter"
+                            class="w-full rounded-lg border border-border bg-canvas pl-3 pr-10 py-2 font-body text-label-md text-on-surface">
+                        <button type="button" @click="showPassCreate = !showPassCreate" aria-label="Tampilkan password"
+                            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate hover:text-on-surface">
+                            <span class="material-symbols-outlined text-label-lg"
+                                x-text="showPassCreate ? 'visibility_off' : 'visibility'" aria-hidden="true"></span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-gutter-sm">
+                    <div>
+                        <label for="um-c-role" class="block font-label text-label-md text-on-surface mb-1">Role</label>
+                        <select id="um-c-role" name="role" x-model="form.role"
+                            class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+                            <option value="Admin">Admin</option>
+                            <option value="Viewer">Viewer</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="um-c-status"
+                            class="block font-label text-label-md text-on-surface mb-1">Status</label>
+                        <select id="um-c-status" name="status" x-model="form.status"
+                            class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+                    <button type="button" @click="drawerOpen = false"
+                        class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal">Batal</button>
+                    <button type="submit"
+                        class="inline-flex items-center gap-1.5 px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md shadow-sm">
+                        <span>Buat Akun</span>
+                        <span id="um-create-spin"
+                            class="htmx-indicator material-symbols-outlined text-label-lg animate-spin"
+                            aria-hidden="true">progress_activity</span>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Form Edit & Reset Password (pakai x-show agar HTMX langsung ter-bind di DOM) -->
+            <form x-show="drawerMode === 'edit'" hx-post="/workspace/settings/users/update"
+                hx-target="#users-live-region" hx-swap="outerHTML" hx-indicator="#um-edit-spin"
+                @htmx:after-request="if($event.detail.successful){ drawerOpen = false; form.password = ''; }"
+                class="flex flex-col gap-gutter-md">
+                <input type="hidden" name="user_id" :value="form.user_id">
+                <input type="hidden" name="active_role" :value="role">
+                <input type="hidden" name="active_status" :value="status">
+                <input type="hidden" name="active_q" :value="q">
+                <input type="hidden" name="active_page" :value="page">
+
+                <div
+                    class="rounded-lg bg-canvas border border-border px-3 py-2 text-xs text-slate flex items-center justify-between">
+                    <span>Username</span>
+                    <strong class="font-mono text-on-surface" x-text="'@' + form.username"></strong>
+                </div>
+
+                <div>
+                    <label for="um-e-nama" class="block font-label text-label-md text-on-surface mb-1">Nama
+                        Lengkap</label>
+                    <input id="um-e-nama" type="text" name="nama_lengkap" x-model="form.nama_lengkap"
+                        :required="drawerMode === 'edit'"
+                        class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+                </div>
+
+                <div class="grid grid-cols-2 gap-gutter-sm">
+                    <div>
+                        <label for="um-e-role" class="block font-label text-label-md text-on-surface mb-1">Role</label>
+                        <select id="um-e-role" name="role" x-model="form.role" :disabled="isEditingSelf()"
+                            class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface disabled:opacity-60">
+                            <option value="Admin">Admin</option>
+                            <option value="Viewer">Viewer</option>
+                            <option value="PIC" x-show="form.role === 'PIC'">PIC</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="um-e-status"
+                            class="block font-label text-label-md text-on-surface mb-1">Status</label>
+                        <select id="um-e-status" name="status" x-model="form.status" :disabled="isEditingSelf()"
+                            class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface disabled:opacity-60">
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pt-2 border-t border-border">
+                    <label for="um-e-pass" class="block font-label text-label-md text-primary-hover mb-1">Reset Password
+                        (Opsional)</label>
+                    <div class="relative">
+                        <input id="um-e-pass" :type="showPassEdit ? 'text' : 'password'" name="password"
+                            x-model="form.password" minlength="6" placeholder="Isi password baru (min. 6 karakter)"
+                            class="w-full rounded-lg border border-border bg-canvas pl-3 pr-10 py-2 font-body text-label-md text-on-surface">
+                        <button type="button" @click="showPassEdit = !showPassEdit" aria-label="Tampilkan password"
+                            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate hover:text-on-surface">
+                            <span class="material-symbols-outlined text-label-lg"
+                                x-text="showPassEdit ? 'visibility_off' : 'visibility'" aria-hidden="true"></span>
+                        </button>
+                    </div>
+                    <p class="mt-1 text-[11px] text-slate">Kosongkan kolom ini jika hanya ingin mengubah nama, role,
+                        atau status.</p>
+                </div>
+
+                <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+                    <button type="button" @click="drawerOpen = false"
+                        class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal">Batal</button>
+                    <button type="submit"
+                        class="inline-flex items-center gap-1.5 px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md shadow-sm">
+                        <span>Simpan Perubahan</span>
+                        <span id="um-edit-spin"
+                            class="htmx-indicator material-symbols-outlined text-label-lg animate-spin"
+                            aria-hidden="true">progress_activity</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Konfirmasi Hapus Akun -->
+    <div x-show="deleteOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md" role="dialog" aria-modal="true">
+        <div @click="deleteOpen = false" class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+        <div class="relative z-10 w-full max-w-md bg-surface rounded-xl border border-border shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+            <div>
+                <span class="font-label text-label-sm uppercase text-danger">Konfirmasi Hapus Akun</span>
+                <h3 class="font-title text-title-md text-on-surface mt-1">Hapus akun pengguna ini?</h3>
+                <p class="font-body text-label-md text-slate mt-1"
+                   x-text="deleteTarget ? (deleteTarget.user_id + ' · ' + deleteTarget.nama_lengkap + ' (@' + deleteTarget.username + ')') : ''"></p>
+            </div>
+            <form hx-post="/workspace/settings/users/delete"
+                  hx-target="#users-live-region"
+                  hx-swap="outerHTML"
+                  hx-indicator="#um-del-spin"
+                  @htmx:after-request="if($event.detail.successful){ deleteOpen = false; }"
+                  class="flex items-center justify-end gap-gutter-sm">
+                <input type="hidden" name="user_id" :value="deleteTarget ? (deleteTarget.user_id || '') : ''">
+                <input type="hidden" name="active_role" :value="role">
+                <input type="hidden" name="active_status" :value="status">
+                <input type="hidden" name="active_q" :value="q">
+                <input type="hidden" name="active_page" :value="page">
+                <button type="button" @click="deleteOpen = false" class="px-4 py-1.5 rounded-full border border-border bg-canvas font-label text-label-md text-charcoal">Batal</button>
+                <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-danger hover:bg-danger/90 text-on-ink font-label text-label-md">
+                    <span>Hapus Akun</span>
+                    <span id="um-del-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Dark Pill Toast Notification -->
+    <div x-show="toastOpen" x-cloak x-transition.opacity.duration.200ms
+        class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-2.5 rounded-full bg-ink text-on-ink shadow-xl flex items-center gap-gutter-sm font-label text-label-md"
+        role="status" aria-live="polite">
+        <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">check_circle</span>
+        <span x-text="toastMsg"></span>
+    </div>
+</div>
+{% endblock %}

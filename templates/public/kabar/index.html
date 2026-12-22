@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Kabar, Pengumuman &amp; Edukasi — DCP Portal{% endblock %}
+
+{% block content %}
+<div id="kabar-list-page"
+     x-data="{ activeCategory: '{{ selected_category }}', searchQuery: '{{ query }}' }"
+     @reset-kabar-filters.window="activeCategory = 'Semua'; searchQuery = ''">
+
+  <!-- 1. Editorial Header & Filter Bar (transparent on canvas) -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-gutter-lg">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-slate mb-gutter-lg">
+      <a href="/" class="hover:text-primary-hover transition-colors duration-micro-interaction">Beranda</a>
+      <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+      <span class="text-on-surface font-semibold" aria-current="page">Kabar &amp; Edukasi</span>
+    </nav>
+
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-lg mb-gutter-xl">
+      <div class="max-w-3xl">
+        <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">
+          Kabar &amp; Status · Dept. IT DCP
+        </span>
+        <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-surface text-balance mb-gutter-sm">
+          Kabar, Pengumuman &amp; Edukasi
+        </h1>
+        <p class="font-body text-body-md md:text-body-lg text-on-surface-muted max-w-prose text-pretty">
+          Informasi rilis fitur aplikasi, agenda pemeliharaan terjadwal, serta panduan operasional dari Departemen IT Delivery Channel, Payment &amp; Integration System (DCP) — Divisi IT APS.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-gutter-md shrink-0">
+        <div class="w-10 h-10 rounded-full bg-primary-tint text-primary-hover flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">newspaper</span>
+        </div>
+        <div>
+          <p class="font-title text-title-md text-on-surface tabular-nums">{{ total_articles }} Artikel Terbit</p>
+          <p class="font-body text-label-md text-charcoal">Dept. IT DCP · Divisi IT APS</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Search & HTMX Category Tabs (directly on canvas) -->
+    <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-gutter-md"
+         data-aos="fade-up">
+      <div class="relative flex-1 lg:max-w-md flex items-center">
+        <span class="material-symbols-outlined text-title-md text-charcoal absolute left-gutter-md pointer-events-none" aria-hidden="true">search</span>
+        <input id="kabar-search-input"
+               type="search"
+               name="q"
+               x-model="searchQuery"
+               hx-get="/partials/kabar-list"
+               hx-trigger="keyup changed delay:200ms, search"
+               hx-include="#kabar-category-input"
+               hx-target="#kabar-cards-container"
+               hx-indicator="#kabar-loading-indicator"
+               placeholder="Cari info rilis, jadwal, atau panduan..."
+               aria-label="Cari artikel kabar"
+               class="w-full rounded-full bg-surface/75 border border-border pl-11 pr-10 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-slate focus:border-primary focus:ring-primary">
+        <span id="kabar-loading-indicator"
+              class="htmx-indicator material-symbols-outlined text-title-md text-primary-hover animate-spin absolute right-gutter-md pointer-events-none"
+              aria-hidden="true">progress_activity</span>
+        <input id="kabar-category-input" type="hidden" name="category" :value="activeCategory">
+      </div>
+
+      <div role="tablist"
+           aria-label="Filter Kategori Kabar"
+           class="flex flex-nowrap items-center gap-gutter-xs overflow-x-auto no-scrollbar shrink-0">
+        {% for cat in categories %}
+        <button type="button"
+                role="tab"
+                @click="activeCategory = '{{ cat }}'"
+                hx-get="/partials/kabar-list"
+                hx-vals='{"category": "{{ cat }}"}'
+                hx-include="#kabar-search-input"
+                hx-target="#kabar-cards-container"
+                hx-indicator="#kabar-loading-indicator"
+                :aria-selected="activeCategory === '{{ cat }}'"
+                :class="activeCategory === '{{ cat }}'
+                  ? 'bg-ink text-on-ink border-ink'
+                  : 'bg-transparent border-border text-charcoal hover:border-primary-hover hover:text-primary-hover'"
+                class="px-gutter-md py-gutter-xs rounded-full border font-label text-label-md whitespace-nowrap shrink-0 transition-colors duration-micro-interaction active:scale-95">
+          {{ cat }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 3-Column Editorial Grid of 16:10 Photo Cards (HTMX Target) -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-section">
+    <div id="kabar-cards-container" data-aos="fade-up">
+      {% include "partials/kabar_cards.html" %}
+    </div>
+  </section>
+
+</div>
+{% endblock %}

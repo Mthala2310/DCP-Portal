@@ -1,0 +1,382 @@
+{% extends "base.html" %}
+
+{% block title %}Workspace Overview — DCP Portal{% endblock %}
+
+{% block content %}
+<div id="workspace-overview"
+     x-data="{
+       drawerOpen: null,
+       actionMenuOpen: false,
+       selectedYear: '{{ ov.selected_year }}',
+       toastVisible: false,
+       toastMessage: 'Tersimpan ke Google Sheets',
+       toastTimer: null,
+       showToast(msg) {
+         this.toastMessage = msg || 'Tersimpan ke Google Sheets';
+         this.toastVisible = true;
+         if (this.toastTimer) clearTimeout(this.toastTimer);
+         this.toastTimer = setTimeout(() => { this.toastVisible = false; }, 3000);
+       }
+     }"
+     @workspace-toast.window="drawerOpen = null; actionMenuOpen = false; $refs.activityForm?.reset(); $refs.todoForm?.reset(); $refs.syncForm?.reset(); showToast($event.detail?.message)"
+     @keydown.window.escape="drawerOpen = null; actionMenuOpen = false">
+
+  <!-- 1. Compact Overview Header + Year Filter + Clean Action Dropdown -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-gutter-lg">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+      <div>
+        <span class="font-label text-label-sm uppercase text-primary-hover block mb-1 tabular-nums">
+          {{ ov.today_label }} · Dept. IT DCP
+        </span>
+        <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface">
+          Halo, {{ current_user.nama_lengkap or current_user.username }}
+        </h1>
+      </div>
+
+      <!-- Compact Right Toolbar: Filter Tahun + Single + Input Menu -->
+      <div role="group" aria-label="Filter dan aksi Overview"
+           class="inline-flex rounded-full {{ workspace_toolbar_surface }}">
+        <!-- Filter Tahun -->
+        <div class="relative inline-flex items-center">
+          <span class="material-symbols-outlined text-label-lg text-primary-hover absolute left-2.5 pointer-events-none" aria-hidden="true">calendar_month</span>
+          <select id="overview-year-filter"
+                  name="year"
+                  x-model="selectedYear"
+                  hx-get="/workspace/partials/overview"
+                  hx-trigger="change"
+                  hx-target="#overview-live-region"
+                  hx-swap="outerHTML"
+                  hx-indicator="#overview-year-spin, #overview-stage-loader"
+                  aria-label="Filter Tahun Overview"
+                  class="{{ workspace_toolbar_select | replace('rounded-none', 'rounded-l-full' if can_edit else 'rounded-full') }}">
+            {% for yr in year_options %}
+            <option value="{{ yr }}" {% if yr == ov.selected_year %}selected{% endif %}>
+              {{ 'Semua Tahun' if yr == 'Semua' else 'Tahun ' ~ yr }}
+            </option>
+            {% endfor %}
+          </select>
+          <span id="overview-year-spin"
+                class="htmx-indicator material-symbols-outlined text-label-lg text-primary-hover animate-spin mx-1"
+                aria-hidden="true">progress_activity</span>
+        </div>
+
+        {% if can_edit %}
+        <!-- Compact Anchored Input Dropdown (avoids row of 4 stacked buttons) -->
+        <div class="relative flex" @click.outside="actionMenuOpen = false">
+          <button type="button"
+                  @click="actionMenuOpen = !actionMenuOpen"
+                  :aria-expanded="actionMenuOpen"
+                  class="{{ workspace_toolbar_primary }} rounded-r-full">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+            <span>Input Data</span>
+            <span class="material-symbols-outlined text-label-lg transition-transform duration-micro-interaction" :class="actionMenuOpen ? 'rotate-180' : ''" aria-hidden="true">expand_more</span>
+          </button>
+
+          <div x-show="actionMenuOpen"
+               x-cloak
+               x-transition:enter="transition ease-out duration-component-transition"
+               x-transition:enter-start="opacity-0 -translate-y-1"
+               x-transition:enter-end="opacity-100 translate-y-0"
+               x-transition:leave="transition ease-in duration-150"
+               x-transition:leave-start="opacity-100 translate-y-0"
+               x-transition:leave-end="opacity-0 -translate-y-1"
+               class="absolute right-0 top-full mt-2 w-60 bg-surface rounded-xl shadow-xl border border-border p-2 z-40 flex flex-col gap-0.5">
+            <button type="button"
+                    @click="drawerOpen = 'activity'; actionMenuOpen = false"
+                    class="w-full text-left flex items-center gap-gutter-sm px-2.5 py-2 rounded-lg text-on-surface hover:bg-primary-tint hover:text-primary-hover transition-colors duration-micro-interaction group">
+              <div class="w-8 h-8 rounded-md border border-border bg-canvas group-hover:border-primary/30 group-hover:bg-surface text-charcoal group-hover:text-primary-hover flex items-center justify-center shrink-0 transition-colors">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">event_note</span>
+              </div>
+              <span class="font-title text-label-md">Catat Aktivitas</span>
+            </button>
+
+            <button type="button"
+                    @click="drawerOpen = 'todo'; actionMenuOpen = false"
+                    class="w-full text-left flex items-center gap-gutter-sm px-2.5 py-2 rounded-lg text-on-surface hover:bg-primary-tint hover:text-primary-hover transition-colors duration-micro-interaction group">
+              <div class="w-8 h-8 rounded-md border border-border bg-canvas group-hover:border-primary/30 group-hover:bg-surface text-charcoal group-hover:text-primary-hover flex items-center justify-center shrink-0 transition-colors">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">add_task</span>
+              </div>
+              <span class="font-title text-label-md">Tambah To-Do</span>
+            </button>
+
+            {% if is_admin %}
+            <button type="button"
+                    @click="drawerOpen = 'sync'; actionMenuOpen = false"
+                    class="w-full text-left flex items-center gap-gutter-sm px-2.5 py-2 rounded-lg text-on-surface hover:bg-primary-tint hover:text-primary-hover transition-colors duration-micro-interaction group">
+              <div class="w-8 h-8 rounded-md border border-border bg-canvas group-hover:border-primary/30 group-hover:bg-surface text-charcoal group-hover:text-primary-hover flex items-center justify-center shrink-0 transition-colors">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">sync</span>
+              </div>
+              <span class="font-title text-label-md">Muat Ulang SR IFM</span>
+            </button>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Overview Live Content Region (4 KPIs + Bar Chart Section + To-Do & Activity Grid) -->
+  <section class="relative max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-section">
+    <div id="overview-stage-loader"
+         class="htmx-indicator absolute inset-x-gutter-md md:inset-x-gutter-lg top-0 bottom-section z-20 rounded-xl bg-canvas/70 backdrop-blur-[1px] items-start justify-center pt-14"
+         role="status"
+         aria-live="polite">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border shadow-md font-label text-label-md text-on-surface">
+        <span class="material-symbols-outlined text-label-lg text-primary animate-spin" aria-hidden="true">progress_activity</span>
+        <span>Memuat ringkasan data...</span>
+      </div>
+    </div>
+    {% include "partials/workspace_overview_content.html" %}
+  </section>
+
+  <!-- 3. Slide-Over Drawer (Desktop Right) / Bottom Sheet (Mobile) -->
+  {% if can_edit %}
+  <div x-show="drawerOpen !== null"
+       x-cloak
+       x-transition:enter="transition ease-out duration-component-transition"
+       x-transition:enter-start="opacity-0"
+       x-transition:enter-end="opacity-100"
+       x-transition:leave="transition ease-in duration-150"
+       x-transition:leave-start="opacity-100"
+       x-transition:leave-end="opacity-0"
+       class="fixed inset-0 z-50 bg-ink/50 backdrop-blur-sm flex items-end md:items-stretch md:justify-end">
+
+    <div @click.outside="drawerOpen = null"
+         x-transition:enter="transition ease-out duration-component-transition"
+         x-transition:enter-start="translate-y-8 md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         class="w-full md:max-w-[520px] max-h-[85vh] md:max-h-full bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl border-t md:border-t-0 md:border-l border-border shadow-2xl flex flex-col overflow-hidden">
+
+      <!-- Drawer Header -->
+      <div class="px-gutter-lg py-gutter-md border-b border-border flex items-center justify-between gap-gutter-md">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover block">Input Cepat Workspace</span>
+          <h2 class="font-headline text-title-lg text-on-surface"
+              x-text="drawerOpen === 'activity' ? 'Catat Aktivitas & Promosi' : (drawerOpen === 'todo' ? 'Tambah To-Do Baru' : 'Muat Ulang SR IFM')"></h2>
+        </div>
+        <button type="button"
+                @click="drawerOpen = null"
+                aria-label="Tutup Panel"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border text-on-surface flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <!-- Form 1: Catat Aktivitas -->
+      <form x-ref="activityForm"
+            x-show="drawerOpen === 'activity'"
+            hx-post="/workspace/quick-activity"
+            hx-target="#overview-live-region"
+            hx-swap="outerHTML"
+            hx-indicator="#drawer-activity-spin"
+            class="flex-1 flex flex-col overflow-y-auto">
+        <input type="hidden" name="year" :value="selectedYear">
+        <div class="p-gutter-lg flex flex-col gap-gutter-md flex-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <div>
+              <label for="act-tanggal" class="block font-label text-label-md text-charcoal mb-1">Tanggal</label>
+              <input id="act-tanggal" name="tanggal" type="date" value="{{ ov.today_iso }}" required
+                     class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md">
+            </div>
+            <div>
+              <label for="act-jenis" class="block font-label text-label-md text-charcoal mb-1">Jenis Aktivitas</label>
+              <select id="act-jenis" name="jenis" class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md">
+                {% for t in activity_types %}
+                <option value="{{ t }}">{{ t }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <div>
+              <label for="act-sistem" class="block font-label text-label-md text-charcoal mb-1">Sistem</label>
+              <input id="act-sistem" name="sistem" type="text" list="act-sistem-list" required placeholder="BNIdirect Cash / BNI Xpora"
+                     class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md">
+              <datalist id="act-sistem-list">
+                {% for sys in system_options %}
+                <option value="{{ sys }}"></option>
+                {% endfor %}
+              </datalist>
+            </div>
+            <div>
+              <label for="act-cr" class="block font-label text-label-md text-charcoal mb-1">No. CR/IR</label>
+              <input id="act-cr" name="no_cr_ir" type="text" placeholder="Nomor referensi" required
+                     class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md">
+            </div>
+          </div>
+
+          <div>
+            <label for="act-nama" class="block font-label text-label-md text-charcoal mb-1">Nama Aktifitas</label>
+            <input id="act-nama" name="nama_aktifitas" type="text" required placeholder="Ringkasan rilis / kegiatan operasional..."
+                   class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md">
+          </div>
+
+          <div>
+            <label for="act-diskripsi" class="block font-label text-label-md text-charcoal mb-1">Diskripsi</label>
+            <textarea id="act-diskripsi" name="diskripsi" rows="2" placeholder="Detail singkat perubahan / dampak..."
+                      class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md"></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+            <div>
+              <label for="act-uic" class="block font-label text-label-md text-charcoal mb-1">UIC</label>
+              <input id="act-uic" name="uic" type="text" value="{{ current_user.nama_lengkap or current_user.username }}" placeholder="PIC / UIC"
+                     class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md">
+            </div>
+            <div>
+              <label for="act-ket" class="block font-label text-label-md text-charcoal mb-1">Keterangan</label>
+              <input id="act-ket" name="keterangan" type="text" placeholder="Catatan"
+                     class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md">
+            </div>
+            <div>
+              <label for="act-status" class="block font-label text-label-md text-charcoal mb-1">Status</label>
+              <select id="act-status" name="status" class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md">
+                <option value="Done">Done</option>
+                <option value="Done Repromote">Done Repromote</option>
+                <option value="Repromote">Repromote</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Fallback">Fallback</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <span class="block font-label text-label-md text-charcoal mb-1">Downtime (detik per sistem)</span>
+            <div class="grid grid-cols-3 gap-2">
+              <label class="text-xs text-slate">Xpora <input name="dt_xpora" type="number" min="0" value="0" class="mt-0.5 w-full rounded-md border-border bg-canvas px-2 py-1 text-xs text-on-surface tabular-nums"></label>
+              <label class="text-xs text-slate">GB Online <input name="dt_gbonline" type="number" min="0" value="0" class="mt-0.5 w-full rounded-md border-border bg-canvas px-2 py-1 text-xs text-on-surface tabular-nums"></label>
+              <label class="text-xs text-slate">CXO <input name="dt_cxo" type="number" min="0" value="0" class="mt-0.5 w-full rounded-md border-border bg-canvas px-2 py-1 text-xs text-on-surface tabular-nums"></label>
+              <label class="text-xs text-slate">EDC <input name="dt_edc" type="number" min="0" value="0" class="mt-0.5 w-full rounded-md border-border bg-canvas px-2 py-1 text-xs text-on-surface tabular-nums"></label>
+              <label class="text-xs text-slate">Dash. BG <input name="dt_dashboard_bg" type="number" min="0" value="0" class="mt-0.5 w-full rounded-md border-border bg-canvas px-2 py-1 text-xs text-on-surface tabular-nums"></label>
+              <label class="text-xs text-slate">BAU <input name="dt_bau" type="number" min="0" value="0" class="mt-0.5 w-full rounded-md border-border bg-canvas px-2 py-1 text-xs text-on-surface tabular-nums"></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-gutter-lg py-gutter-md border-t border-border bg-canvas flex items-center justify-end gap-gutter-sm">
+          <button type="button" @click="drawerOpen = null"
+                  class="rounded-full border border-border bg-surface px-gutter-lg py-gutter-xs font-label text-label-md text-charcoal">
+            Batal
+          </button>
+          <button type="submit"
+                  class="inline-flex items-center gap-gutter-xs rounded-full bg-primary hover:bg-primary-hover text-on-ink px-gutter-lg py-gutter-xs font-label text-label-md transition-colors">
+            <span>Simpan ke Google Sheets</span>
+            <span id="drawer-activity-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+          </button>
+        </div>
+      </form>
+
+      <!-- Form 2: Tambah To-Do -->
+      <form x-ref="todoForm"
+            x-show="drawerOpen === 'todo'"
+            hx-post="/workspace/quick-todo"
+            hx-target="#overview-live-region"
+            hx-swap="outerHTML"
+            hx-indicator="#drawer-todo-spin"
+            class="flex-1 flex flex-col overflow-y-auto">
+        <input type="hidden" name="year" :value="selectedYear">
+        <div class="p-gutter-lg flex flex-col gap-gutter-md flex-1">
+          <div>
+            <label for="td-kategori" class="block font-label text-label-md text-charcoal mb-1">Kategori / Sheet To-Do</label>
+            <select id="td-kategori" name="kategori" class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md">
+              {% for cat in todo_categories %}
+              <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div>
+            <label for="td-judul" class="block font-label text-label-md text-charcoal mb-1">Rencana / Pekerjaan To-Do</label>
+            <textarea id="td-judul" name="judul" rows="3" required placeholder="Contoh: Validasi readiness test Non-Prod fitur VA baru..."
+                      class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md"></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <div>
+              <label for="td-pic" class="block font-label text-label-md text-charcoal mb-1">PIC Penanggung Jawab</label>
+              <input id="td-pic" name="pic" list="overview-pic-list" placeholder="Nama PIC" class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md">
+              <datalist id="overview-pic-list">
+                {% for pic in pic_options %}<option value="{{ pic }}"></option>{% endfor %}
+              </datalist>
+            </div>
+            <div>
+              <label for="td-target" class="block font-label text-label-md text-charcoal mb-1">Tanggal</label>
+              <input id="td-target" name="target" type="date" value="{{ ov.today_iso }}"
+                     class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md">
+            </div>
+          </div>
+
+          <div>
+            <label for="td-ket" class="block font-label text-label-md text-charcoal mb-1">Keterangan</label>
+            <input id="td-ket" name="keterangan" type="text" placeholder="Catatan tambahan (opsional)"
+                   class="w-full rounded-md border-border bg-canvas focus:border-primary focus:ring-primary font-body text-body-md">
+          </div>
+        </div>
+
+        <div class="px-gutter-lg py-gutter-md border-t border-border bg-canvas flex items-center justify-end gap-gutter-sm">
+          <button type="button" @click="drawerOpen = null"
+                  class="rounded-full border border-border bg-surface px-gutter-lg py-gutter-xs font-label text-label-md text-charcoal">
+            Batal
+          </button>
+          <button type="submit"
+                  class="inline-flex items-center gap-gutter-xs rounded-full bg-primary hover:bg-primary-hover text-on-ink px-gutter-lg py-gutter-xs font-label text-label-md transition-colors">
+            <span>Simpan ke Google Sheets</span>
+            <span id="drawer-todo-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+          </button>
+        </div>
+      </form>
+
+      {% if is_admin %}
+      {# Form 3: Muat Ulang SR IFM (Admin Only) #}
+      <form x-ref="syncForm"
+            x-show="drawerOpen === 'sync'"
+            hx-post="/workspace/quick-sync-ifm"
+            hx-target="#overview-live-region"
+            hx-swap="outerHTML"
+            hx-indicator="#drawer-sync-spin"
+            class="flex-1 flex flex-col overflow-y-auto">
+        <input type="hidden" name="year" :value="selectedYear">
+        <div class="p-gutter-lg flex flex-col gap-gutter-md flex-1">
+          <p class="font-body text-body-md text-on-surface-muted">
+            Ambil ulang jumlah SR dari Google Sheets. Untuk memperbarui file Excel sumber, gunakan tombol sinkronisasi Excel di navbar.
+          </p>
+        </div>
+
+        <div class="px-gutter-lg py-gutter-md border-t border-border bg-canvas flex items-center justify-end gap-gutter-sm">
+          <button type="button" @click="drawerOpen = null"
+                  class="rounded-full border border-border bg-surface px-gutter-lg py-gutter-xs font-label text-label-md text-charcoal">
+            Batal
+          </button>
+          <button type="submit"
+                  class="inline-flex items-center gap-gutter-xs rounded-full bg-primary hover:bg-primary-hover text-on-ink px-gutter-lg py-gutter-xs font-label text-label-md transition-colors">
+            <span>Muat Ulang</span>
+            <span id="drawer-sync-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+          </button>
+        </div>
+      </form>
+      {% endif %}
+
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- 4. Dark Pill Toast Notification (#111827) -->
+  <div x-show="toastVisible"
+       x-cloak
+       x-transition:enter="transition ease-out duration-component-transition"
+       x-transition:enter-start="opacity-0 translate-y-2"
+       x-transition:enter-end="opacity-100 translate-y-0"
+       x-transition:leave="transition ease-in duration-150"
+       x-transition:leave-start="opacity-100 translate-y-0"
+       x-transition:leave-end="opacity-0 translate-y-2"
+       role="status"
+       aria-live="polite"
+       class="fixed top-gutter-lg md:top-auto md:bottom-gutter-lg left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-gutter-lg z-50 inline-flex items-center gap-gutter-sm rounded-full bg-ink text-on-ink px-gutter-lg py-gutter-sm shadow-xl border border-charcoal">
+    <span class="material-symbols-outlined text-title-md text-success" aria-hidden="true">check_circle</span>
+    <span class="font-label text-label-md" x-text="toastMessage"></span>
+  </div>
+
+</div>
+{% endblock %}

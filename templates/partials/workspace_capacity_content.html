@@ -1,0 +1,280 @@
+{% macro tone_text_cls(tone) -%}
+  {%- if tone == 'danger' -%}
+    text-danger
+  {%- elif tone == 'warning' -%}
+    text-warning
+  {%- elif tone == 'success' -%}
+    text-success
+  {%- else -%}
+    text-charcoal
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro tone_bar_cls(tone) -%}
+  {%- if tone == 'danger' -%}
+    bg-danger
+  {%- elif tone == 'warning' -%}
+    bg-warning
+  {%- elif tone == 'success' -%}
+    bg-success
+  {%- else -%}
+    bg-slate/40
+  {%- endif -%}
+{%- endmacro %}
+
+<div id="capacity-live-region" class="flex flex-col gap-gutter-lg" x-init="syncMeta()">
+  {% if cap.data_unavailable %}
+  <div role="status" class="rounded-xl bg-warning/10 border border-warning/30 px-4 py-3 text-sm text-charcoal">
+    <strong>Data Google Sheets belum tersedia.</strong> Periksa koneksi, lalu muat ulang data melalui navbar.
+  </div>
+  {% endif %}
+  <script id="cap-meta-payload" type="application/json">{{ {
+    "active_app": cap.active_app,
+    "app_tabs": cap.app_tabs,
+    "counts_by_app": cap.counts_by_app,
+    "page": cap.page
+  } | tojson }}</script>
+
+
+  <!-- Rata-rata Usage Kapasitas (3 Card: Storage, CPU, Memory) -->
+  {% macro snapshot_avg_card(title, card) %}
+  <div class="bg-surface border border-border rounded-xl p-gutter-lg shadow-sm flex flex-col gap-gutter-xs">
+    <span class="font-label text-label-sm uppercase text-charcoal">{{ title }}</span>
+    <div class="flex items-baseline justify-between gap-2">
+      <span class="font-headline text-title-lg tabular-nums {{ tone_text_cls(card.tone) }}">{{ card.usage }}</span>
+      <span class="font-label text-label-sm text-charcoal tabular-nums">{{ card.size_label }}</span>
+    </div>
+    <div class="w-full h-2 rounded-full bg-canvas overflow-hidden">
+      <div class="h-full rounded-full transition-all duration-300 {{ tone_bar_cls(card.tone) }}"
+           style="width: {{ card.bar_width }}%"></div>
+    </div>
+  </div>
+  {% endmacro %}
+
+  <section aria-label="Ringkasan Metrik Terbaru" class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+    {{ snapshot_avg_card('Rata-rata Storage', cap.snapshot.storage) }}
+    {{ snapshot_avg_card('Rata-rata CPU', cap.snapshot.cpu) }}
+    {{ snapshot_avg_card('Rata-rata Memory', cap.snapshot.memory) }}
+  </section>
+
+  <!-- Tabel & Card Log Pemantauan Kapasitas & Transaksi -->
+  <section aria-label="Tabel Log Capacity Planning" class="bg-surface border border-border rounded-xl shadow-sm overflow-hidden">
+    <div class="px-gutter-lg py-gutter-md border-b border-border flex flex-wrap items-center justify-between gap-gutter-sm">
+      <h2 class="font-headline text-title-lg text-on-surface">Log Pemantauan Kapasitas &amp; Transaksi</h2>
+      <div class="flex items-center gap-3 text-xs text-charcoal">
+        {% if cap.total_filtered > 0 %}
+        <span class="tabular-nums text-slate">
+          Menampilkan <strong class="font-semibold text-on-surface">{{ cap.start_index }}–{{ cap.end_index }}</strong> dari <strong class="font-semibold text-on-surface">{{ cap.total_filtered }}</strong> log
+        </span>
+        {% endif %}
+        <span class="font-label text-label-sm text-charcoal">Format Tanggal: mm-dd-yyyy</span>
+      </div>
+    </div>
+
+    {% if cap.rows %}
+    <!-- Desktop 2-Row Grouped Table with Rowspan Merge per Block -->
+    <div class="hidden md:block overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-border bg-canvas font-label text-label-sm uppercase text-charcoal">
+            <th rowspan="2" class="px-gutter-sm py-gutter-sm border-r border-border align-middle w-12">No</th>
+            <th rowspan="2" class="px-gutter-sm py-gutter-sm border-r border-border align-middle whitespace-nowrap">
+              Tanggal<br><span class="text-slate normal-case font-normal">(mm-dd-yyyy)</span>
+            </th>
+            <th rowspan="2" class="px-gutter-sm py-gutter-sm border-r border-border align-middle whitespace-nowrap">
+              User ID<br><span class="text-slate normal-case font-normal">(Jumlah User)</span>
+            </th>
+            <th rowspan="2" class="px-gutter-sm py-gutter-sm border-r border-border align-middle whitespace-nowrap">
+              Item<br><span class="text-slate normal-case font-normal">(Frek Transaksi)</span>
+            </th>
+            <th rowspan="2" class="px-gutter-sm py-gutter-sm border-r border-border align-middle whitespace-nowrap">
+              Volume<br><span class="text-slate normal-case font-normal">(Total Nominal)</span>
+            </th>
+            <th rowspan="2" class="px-gutter-sm py-gutter-sm border-r border-border align-middle whitespace-nowrap">IP Address</th>
+            <th colspan="2" class="px-gutter-sm py-gutter-xs text-center border-b border-r border-border">Storage</th>
+            <th colspan="2" class="px-gutter-sm py-gutter-xs text-center border-b border-r border-border">CPU</th>
+            <th colspan="2" class="px-gutter-sm py-gutter-xs text-center border-b {{ 'border-r' if can_edit else '' }} border-border">Memory</th>
+            {% if can_edit %}
+            <th rowspan="2" class="px-gutter-sm py-gutter-sm align-middle text-right whitespace-nowrap">Aksi</th>
+            {% endif %}
+          </tr>
+          <tr class="border-b border-border bg-canvas font-label text-label-sm uppercase text-charcoal">
+            <th class="px-gutter-sm py-gutter-xs border-r border-border">Size</th>
+            <th class="px-gutter-sm py-gutter-xs border-r border-border">Usage</th>
+            <th class="px-gutter-sm py-gutter-xs border-r border-border">Size</th>
+            <th class="px-gutter-sm py-gutter-xs border-r border-border">Usage</th>
+            <th class="px-gutter-sm py-gutter-xs border-r border-border">Size</th>
+            <th class="px-gutter-sm py-gutter-xs {{ 'border-r border-border' if can_edit else '' }}">Usage</th>
+          </tr>
+        </thead>
+        {% for row in cap.rows %}
+        {% set sv_list = row.servers if row.servers else [row] %}
+        {% set sv_count = sv_list | length %}
+        {% set row_seq = cap.start_index + loop.index0 %}
+        <tbody data-row="{{ row | tojson | forceescape }}"
+               @click="openDetail(JSON.parse($el.dataset.row))"
+               class="border-b border-border divide-y divide-border/60 font-body text-label-sm text-on-surface hover:bg-canvas/50 transition-colors cursor-pointer">
+          {% for sv in sv_list %}
+          <tr>
+            {% if loop.first %}
+            <td rowspan="{{ sv_count }}" class="px-gutter-sm py-gutter-sm tabular-nums text-slate border-r border-border align-middle bg-surface">{{ row_seq }}</td>
+            <td rowspan="{{ sv_count }}" class="px-gutter-sm py-gutter-sm tabular-nums whitespace-nowrap border-r border-border align-middle bg-surface">{{ row.tanggal_display or '-' }}</td>
+            <td rowspan="{{ sv_count }}" class="px-gutter-sm py-gutter-sm tabular-nums whitespace-pre-line border-r border-border align-middle bg-surface">{{ row.user_id or '-' }}</td>
+            <td rowspan="{{ sv_count }}" class="px-gutter-sm py-gutter-sm tabular-nums whitespace-pre-line border-r border-border align-middle bg-surface">{{ row.item or '-' }}</td>
+            <td rowspan="{{ sv_count }}" class="px-gutter-sm py-gutter-sm tabular-nums whitespace-pre-line border-r border-border align-middle bg-surface">{{ row.volume or '-' }}</td>
+            {% endif %}
+            <td class="px-gutter-sm py-gutter-sm font-title tabular-nums whitespace-nowrap border-r border-border">{{ sv.ip_address or '-' }}</td>
+            <td class="px-gutter-sm py-gutter-sm tabular-nums whitespace-nowrap border-r border-border">{{ sv.storage_size or '-' }}</td>
+            <td class="px-gutter-sm py-gutter-sm tabular-nums font-semibold whitespace-nowrap border-r border-border {{ tone_text_cls(sv.storage_tone) }}">{{ sv.storage_usage or '-' }}</td>
+            <td class="px-gutter-sm py-gutter-sm tabular-nums whitespace-nowrap border-r border-border">{{ sv.cpu_size or '-' }}</td>
+            <td class="px-gutter-sm py-gutter-sm tabular-nums font-semibold whitespace-nowrap border-r border-border {{ tone_text_cls(sv.cpu_tone) }}">{{ sv.cpu_usage or '-' }}</td>
+            <td class="px-gutter-sm py-gutter-sm tabular-nums whitespace-nowrap border-r border-border">{{ sv.memory_size or '-' }}</td>
+            <td class="px-gutter-sm py-gutter-sm tabular-nums font-semibold whitespace-nowrap {{ 'border-r border-border' if can_edit else '' }} {{ tone_text_cls(sv.memory_tone) }}">{{ sv.memory_usage or '-' }}</td>
+            {% if loop.first and can_edit %}
+            <td rowspan="{{ sv_count }}" class="px-gutter-sm py-gutter-sm whitespace-nowrap text-right align-middle bg-surface" @click.stop>
+              <div class="inline-flex items-center justify-end gap-1">
+                <button type="button"
+                        data-row="{{ row | tojson | forceescape }}"
+                        @click.stop="openEdit(JSON.parse($el.dataset.row))"
+                        title="Edit log"
+                        aria-label="Edit log"
+                        class="w-7 h-7 rounded-full hover:bg-primary-tint text-charcoal hover:text-primary-hover inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+                </button>
+                <button type="button"
+                        data-row="{{ row | tojson | forceescape }}"
+                        @click.stop="promptDelete(JSON.parse($el.dataset.row))"
+                        title="Hapus log"
+                        aria-label="Hapus log"
+                        class="w-7 h-7 rounded-full hover:bg-danger/10 text-slate hover:text-danger inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>
+                </button>
+              </div>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+        {% endfor %}
+      </table>
+    </div>
+
+    <!-- Mobile Card View -->
+    <div class="md:hidden divide-y divide-border">
+      {% for row in cap.rows %}
+      {% set sv_list = row.servers if row.servers else [row] %}
+      <article data-row="{{ row | tojson | forceescape }}"
+               @click="openDetail(JSON.parse($el.dataset.row))"
+               class="p-gutter-md flex flex-col gap-gutter-sm hover:bg-canvas/50 transition-colors cursor-pointer">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span class="font-label text-[11px] text-slate tabular-nums">
+              #{{ cap.start_index + loop.index0 }} · {{ row.tanggal_display or '-' }}
+            </span>
+            <p class="font-title text-label-lg text-on-surface tabular-nums mt-0.5">
+              {{ sv_list | length }} Server Node
+            </p>
+          </div>
+          {% if can_edit %}
+          <div class="inline-flex items-center gap-1 shrink-0" @click.stop>
+            <button type="button"
+                    data-row="{{ row | tojson | forceescape }}"
+                    @click.stop="openEdit(JSON.parse($el.dataset.row))"
+                    aria-label="Edit log"
+                    class="w-7 h-7 rounded-full bg-canvas border border-border text-charcoal inline-flex items-center justify-center">
+              <span class="material-symbols-outlined text-label-md" aria-hidden="true">edit</span>
+            </button>
+            <button type="button"
+                    data-row="{{ row | tojson | forceescape }}"
+                    @click.stop="promptDelete(JSON.parse($el.dataset.row))"
+                    aria-label="Hapus log"
+                    class="w-7 h-7 rounded-full bg-canvas border border-border text-danger inline-flex items-center justify-center">
+              <span class="material-symbols-outlined text-label-md" aria-hidden="true">delete</span>
+            </button>
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-[11px] rounded-lg bg-canvas border border-border p-2.5">
+          <div>
+            <span class="font-label text-slate uppercase block">User ID</span>
+            <span class="font-semibold text-on-surface tabular-nums">{{ row.user_id or '-' }}</span>
+          </div>
+          <div>
+            <span class="font-label text-slate uppercase block">Item</span>
+            <span class="font-semibold text-on-surface tabular-nums">{{ row.item or '-' }}</span>
+          </div>
+          <div>
+            <span class="font-label text-slate uppercase block">Volume</span>
+            <span class="font-semibold text-on-surface tabular-nums truncate block">{{ row.volume or '-' }}</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          {% for sv in sv_list %}
+          <div class="rounded-lg border border-border px-2.5 py-2 text-[11px] space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-title font-semibold text-on-surface tabular-nums">{{ sv.ip_address or 'Belum ada IP' }}</span>
+              <span class="text-slate tabular-nums">Node {{ loop.index }}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <span class="font-label text-slate uppercase block">Storage</span>
+                <span class="font-semibold tabular-nums {{ tone_text_cls(sv.storage_tone) }}">{{ sv.storage_usage or '-' }}</span>
+                <span class="text-slate tabular-nums"> / {{ sv.storage_size or '-' }}</span>
+              </div>
+              <div>
+                <span class="font-label text-slate uppercase block">CPU</span>
+                <span class="font-semibold tabular-nums {{ tone_text_cls(sv.cpu_tone) }}">{{ sv.cpu_usage or '-' }}</span>
+                <span class="text-slate tabular-nums"> / {{ sv.cpu_size or '-' }}</span>
+              </div>
+              <div>
+                <span class="font-label text-slate uppercase block">Memory</span>
+                <span class="font-semibold tabular-nums {{ tone_text_cls(sv.memory_tone) }}">{{ sv.memory_usage or '-' }}</span>
+                <span class="text-slate tabular-nums"> / {{ sv.memory_size or '-' }}</span>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    {% if cap.total_pages > 1 %}
+    <div class="px-gutter-lg py-gutter-sm bg-canvas/50 border-t border-border flex items-center justify-between gap-gutter-sm text-xs">
+      <span class="font-label text-slate tabular-nums">
+        Hal <strong class="text-on-surface font-semibold">{{ cap.page }}</strong> / {{ cap.total_pages }} · {{ cap.total_filtered }} log
+      </span>
+      <div class="flex items-center gap-1.5">
+        <button type="button"
+                @click="goToPage({{ cap.page - 1 }})"
+                {% if cap.page <= 1 %}disabled{% endif %}
+                class="px-3 py-1 rounded-full border border-border bg-surface hover:bg-surface-subtle disabled:opacity-40 font-label text-charcoal">
+          Sebelumnya
+        </button>
+        <button type="button"
+                @click="goToPage({{ cap.page + 1 }})"
+                {% if cap.page >= cap.total_pages %}disabled{% endif %}
+                class="px-3 py-1 rounded-full border border-border bg-surface hover:bg-surface-subtle disabled:opacity-40 font-label text-charcoal">
+          Berikutnya
+        </button>
+      </div>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+      <span class="material-symbols-outlined text-headline-lg text-slate" aria-hidden="true">dns</span>
+      <p class="font-title text-title-md text-on-surface">Belum ada log Capacity Planning untuk {{ cap.active_app }}</p>
+      <p class="font-body text-label-md text-slate max-w-md">
+        {% if cap.q %}
+          Coba ubah kata kunci pencarian IP, user, atau tanggal di atas.
+        {% else %}
+          Klik tombol <strong class="text-on-surface">Catat Server / Log</strong> untuk mulai mencatat utilisasi Storage, CPU, dan Memory.
+        {% endif %}
+      </p>
+    </div>
+    {% endif %}
+  </section>
+</div>

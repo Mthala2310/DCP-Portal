@@ -1,0 +1,100 @@
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-xs mb-gutter-md">
+  <p class="font-label text-label-md text-charcoal tabular-nums">
+    Menampilkan {{ schedules|length }} agenda pemeliharaan
+  </p>
+  <a href="/status-layanan"
+     class="inline-flex items-center gap-gutter-xs font-label text-label-md text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+    <span>Lihat Status Layanan</span>
+    <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
+  </a>
+</div>
+
+{% if schedules %}
+<div class="divide-y divide-border border-y border-border">
+  {% for sched in schedules %}
+  <article class="py-gutter-lg md:py-gutter-xl flex flex-col md:flex-row items-start gap-gutter-lg transition-colors duration-micro-interaction">
+    <!-- Date Badge in #FFF1EB / #EA580C -->
+    <div class="w-full md:w-24 rounded-lg bg-primary-tint/85 text-primary-hover px-gutter-md py-gutter-sm md:py-gutter-md flex md:flex-col items-center justify-between md:justify-center text-center shrink-0">
+      <span class="font-display text-headline-md leading-none tabular-nums">{{ sched.day }}</span>
+      <span class="font-label text-label-sm uppercase md:mt-gutter-xs">{{ sched.month_year }}</span>
+    </div>
+
+    <!-- Main Timeline Content (directly on canvas, zero nested boxes) -->
+    <div class="flex-1 min-w-0 flex flex-col gap-gutter-sm">
+      <div class="flex flex-wrap items-center gap-x-gutter-md gap-y-gutter-xs font-label text-label-md">
+        {% if sched.status == 'Selesai' %}
+        <span class="inline-flex items-center gap-gutter-xs font-label text-label-sm uppercase text-success">
+          <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+          <span>{{ sched.status }}</span>
+        </span>
+        {% else %}
+        <span class="inline-flex items-center gap-gutter-xs font-label text-label-sm uppercase text-warning">
+          <span class="w-2 h-2 rounded-full bg-warning" aria-hidden="true"></span>
+          <span>{{ sched.status }}</span>
+        </span>
+        {% endif %}
+
+        <span class="text-border" aria-hidden="true">·</span>
+
+        <a href="{{ sched.app_href }}"
+           class="font-label text-label-sm uppercase text-primary-hover hover:underline">
+          {{ sched.app_name }}
+        </a>
+
+        <span class="text-border" aria-hidden="true">·</span>
+
+        <span class="inline-flex items-center gap-gutter-xs text-charcoal tabular-nums">
+          <span class="material-symbols-outlined text-label-lg text-primary-hover" aria-hidden="true">schedule</span>
+          <span>{{ sched.time_window }}</span>
+        </span>
+
+        <span class="text-border" aria-hidden="true">·</span>
+
+        <span class="text-slate">
+          PIC: {{ sched.pic }}
+        </span>
+      </div>
+
+      <div>
+        <p class="font-label text-label-md text-slate mb-0.5">{{ sched.full_date }}</p>
+        <h2 class="font-title text-title-lg text-on-surface">{{ sched.title }}</h2>
+      </div>
+
+      <p class="font-body text-body-md text-on-surface-muted text-pretty border-l-2 border-primary/40 pl-gutter-md">
+        <span class="font-semibold text-on-surface">Catatan Dampak Pengguna:</span> {{ sched.impact_note }}
+      </p>
+
+      {% if sched.article_href %}
+      <div class="pt-gutter-xs">
+        <a href="{{ sched.article_href }}"
+           class="inline-flex items-center gap-gutter-xs font-label text-label-md text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+          <span>Baca Pengumuman Terkait</span>
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="border-y border-border py-section text-center flex flex-col items-center gap-gutter-md">
+  <div class="w-12 h-12 rounded-full bg-primary-tint text-primary-hover flex items-center justify-center">
+    <span class="material-symbols-outlined text-headline-md" aria-hidden="true">event_busy</span>
+  </div>
+  <div>
+    <h2 class="font-title text-title-md text-on-surface mb-gutter-xs">Agenda Tidak Ditemukan</h2>
+    <p class="font-body text-body-md text-on-surface-muted max-w-md">
+      Tidak ada jadwal pemeliharaan yang cocok dengan filter atau kata kunci pencarian saat ini.
+    </p>
+  </div>
+  <button type="button"
+          hx-get="/partials/maintenance-list?status=Semua"
+          hx-target="#maintenance-cards-container"
+          @click="$dispatch('reset-maint-filters')"
+          class="inline-flex items-center gap-gutter-xs rounded-full bg-ink hover:bg-charcoal text-on-ink px-gutter-lg py-gutter-sm font-label text-label-md transition-colors duration-micro-interaction active:scale-95">
+    <span class="material-symbols-outlined text-title-md" aria-hidden="true">restart_alt</span>
+    <span>Tampilkan Semua Agenda</span>
+  </button>
+</div>
+{% endif %}

@@ -1,0 +1,55 @@
+<div id="live-status-widget" class="bg-surface border border-border rounded-xl p-gutter-lg md:p-gutter-xl shadow-sm">
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+    <div>
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">Pemantauan Real-Time</span>
+      <h2 class="font-headline text-headline-md text-on-surface">Status Layanan Aplikasi Utama</h2>
+    </div>
+    <div class="flex flex-wrap items-center gap-gutter-md">
+      <span class="font-label text-label-md text-slate tabular-nums">Diperbarui: {{ portal.last_updated }}</span>
+      <button type="button"
+              hx-get="/partials/status-live"
+              hx-target="#live-status-widget"
+              hx-swap="outerHTML"
+              hx-indicator="#status-refresh-spinner"
+              class="inline-flex items-center gap-gutter-xs rounded-full bg-surface-subtle hover:bg-primary-tint text-on-surface hover:text-primary-hover border border-border px-gutter-md py-1.5 font-label text-label-md transition-colors duration-micro-interaction active:scale-95">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">refresh</span>
+        <span>Segarkan</span>
+        <span id="status-refresh-spinner" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+      </button>
+      <a href="/status-layanan" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+        <span>Lihat Semua Status &amp; Jadwal</span>
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md pt-gutter-lg">
+    {% for app in portal.applications %}
+    <a href="{{ app.href }}"
+       class="flex items-center justify-between gap-gutter-md p-gutter-md rounded-lg bg-canvas border border-border hover:border-primary/40 hover:shadow-sm transition-all duration-micro-interaction">
+      <div>
+        <p class="font-title text-title-md text-on-surface">{{ app.name }}</p>
+        <p class="font-body text-label-md text-slate">{{ app.short_label }}</p>
+      </div>
+      {% if app.status_variant == 'warning' %}
+      <span role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface border border-border text-warning shrink-0">
+        <span class="w-2 h-2 rounded-full bg-warning" aria-hidden="true"></span>
+        <span class="font-label text-label-sm">{{ app.status }}</span>
+      </span>
+      {% elif app.status_variant == 'danger' %}
+      <span role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface border border-border text-danger shrink-0">
+        <span class="w-2 h-2 rounded-full bg-danger" aria-hidden="true"></span>
+        <span class="font-label text-label-sm">{{ app.status }}</span>
+      </span>
+      {% elif app.status_variant == 'success' %}
+      <span role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface border border-border text-success shrink-0">
+        <span class="w-2 h-2 rounded-full bg-success animate-pulse" aria-hidden="true"></span>
+        <span class="font-label text-label-sm">{{ app.status }}</span>
+      </span>
+      {% else %}
+      <span role="status" class="inline-flex items-center gap-2 text-slate font-label text-label-sm"><span class="w-2 h-2 rounded-full bg-slate" aria-hidden="true"></span> {{ app.status }}</span>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </div>
+</div>

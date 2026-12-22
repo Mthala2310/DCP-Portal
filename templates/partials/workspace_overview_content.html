@@ -1,0 +1,307 @@
+{% macro overview_pager(curr_page, total_pages, total_count, page_param, other_param, other_val, selected_year) %}
+  {% if total_pages > 1 %}
+  <div class="pt-gutter-sm border-t border-border flex items-center justify-between gap-gutter-sm text-xs">
+    <span class="font-label text-slate tabular-nums">
+      Hal <strong class="text-on-surface font-semibold">{{ curr_page }}</strong> / {{ total_pages }} · {{ total_count }} data
+    </span>
+    <div class="flex items-center gap-1.5">
+      <button type="button"
+              {% if curr_page <= 1 %}disabled{% else %}
+              hx-get="/workspace/partials/overview?year={{ selected_year }}&{{ page_param }}={{ curr_page - 1 }}&{{ other_param }}={{ other_val }}"
+              hx-target="#overview-live-region"
+              hx-swap="outerHTML"{% endif %}
+              aria-label="Halaman sebelumnya"
+              class="inline-flex items-center gap-0.5 rounded-full border border-border bg-canvas hover:bg-surface-subtle px-3 py-1 font-label text-charcoal transition-colors disabled:opacity-40 disabled:pointer-events-none">
+        <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_left</span>
+        <span>Prev</span>
+      </button>
+      <button type="button"
+              {% if curr_page >= total_pages %}disabled{% else %}
+              hx-get="/workspace/partials/overview?year={{ selected_year }}&{{ page_param }}={{ curr_page + 1 }}&{{ other_param }}={{ other_val }}"
+              hx-target="#overview-live-region"
+              hx-swap="outerHTML"{% endif %}
+              aria-label="Halaman berikutnya"
+              class="inline-flex items-center gap-0.5 rounded-full border border-border bg-canvas hover:bg-surface-subtle px-3 py-1 font-label text-charcoal transition-colors disabled:opacity-40 disabled:pointer-events-none">
+        <span>Next</span>
+        <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_right</span>
+      </button>
+    </div>
+  </div>
+  {% endif %}
+{% endmacro %}
+
+<div id="overview-live-region" class="flex flex-col gap-gutter-xl">
+  {% if ov.data_unavailable %}
+  <div role="status" class="rounded-xl bg-warning/10 border border-warning/30 px-4 py-3 text-sm text-charcoal">
+    <strong>Data Google Sheets belum tersedia.</strong> Periksa koneksi, lalu muat ulang data melalui navbar.
+  </div>
+  {% endif %}
+
+  <!-- 1. 4 Summary KPI Cards (1: Total Promosi CR/MR/IR | 2: To-Do | 3: Downtime | 4: Meeting) -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+
+    <!-- 1. Hero Solid Orange Card: Total Promosi (CR / MR / IR) -->
+    <a href="/workspace/daily-work/annual-recap"
+       class="h-full rounded-xl bg-primary text-on-ink p-gutter-lg shadow-sm hover:-translate-y-0.5 hover:bg-primary-hover transition-all duration-micro-interaction flex flex-col justify-between gap-gutter-md">
+      <div class="flex items-start justify-between gap-gutter-sm">
+        <span class="font-label text-label-sm uppercase text-primary-tint">{{ ov.current_month_label }}</span>
+        <span class="material-symbols-outlined text-title-lg text-on-ink/90" aria-hidden="true">rocket_launch</span>
+      </div>
+      <div>
+        <p class="font-display text-display-lg leading-none tabular-nums mb-gutter-xs">{{ ov.promosi_bulan_count }}</p>
+        <p class="font-title text-label-lg text-on-ink">Total Promosi (CR / MR / IR)</p>
+      </div>
+      <div class="pt-gutter-sm border-t border-on-ink/20 flex items-center justify-between gap-gutter-xs font-label text-label-md text-primary-tint">
+        <span class="truncate tabular-nums">
+          {% if ov.promosi_pir_count > 0 or ov.promosi_done_count > 0 %}
+            {{ ov.promosi_done_count }} Done · {{ ov.promosi_pir_count }} PIR
+          {% else %}
+            Lihat detail rekap tahunan
+          {% endif %}
+        </span>
+        <span class="material-symbols-outlined text-label-lg shrink-0" aria-hidden="true">arrow_forward</span>
+      </div>
+    </a>
+
+    <!-- 2. To-Do In Progress -->
+    <a href="/workspace/daily-work/todo"
+       class="h-full rounded-xl bg-surface border border-border p-gutter-lg shadow-sm hover:-translate-y-0.5 hover:border-primary/40 transition-all duration-micro-interaction flex flex-col justify-between gap-gutter-md">
+      <div class="flex items-start justify-between gap-gutter-sm">
+        <span class="font-label text-label-sm uppercase text-primary-hover">{{ ov.selected_year_label }}</span>
+        <span class="material-symbols-outlined text-title-lg text-warning" aria-hidden="true">pending_actions</span>
+      </div>
+      <div>
+        <p class="font-display text-display-lg leading-none text-on-surface tabular-nums mb-gutter-xs">{{ ov.todo_in_progress_count }}</p>
+        <p class="font-title text-label-lg text-on-surface">Total To-Do In Progress</p>
+      </div>
+      <div class="pt-gutter-sm border-t border-border flex items-center justify-between gap-gutter-xs font-label text-label-md text-charcoal">
+        <span>Tindak lanjut aktif multi-aplikasi</span>
+        <span class="material-symbols-outlined text-label-lg text-primary-hover shrink-0" aria-hidden="true">arrow_forward</span>
+      </div>
+    </a>
+
+    <!-- 3. Total Downtime (Urutan ke-3 dari kiri) -->
+    <a href="/workspace/daily-work/annual-recap"
+       class="h-full rounded-xl bg-surface border border-border p-gutter-lg shadow-sm hover:-translate-y-0.5 hover:border-primary/40 transition-all duration-micro-interaction flex flex-col justify-between gap-gutter-md">
+      <div class="flex items-start justify-between gap-gutter-sm">
+        <span class="font-label text-label-sm uppercase text-primary-hover">Downtime · {{ ov.selected_year_label }}</span>
+        <span class="material-symbols-outlined text-title-lg text-primary-hover" aria-hidden="true">timer</span>
+      </div>
+      <div>
+        <p class="font-display text-display-lg leading-none text-on-surface tabular-nums mb-gutter-xs">
+          {{ ov.total_downtime_sec }} <span class="text-title-md font-semibold text-slate">dtk</span>
+        </p>
+        <p class="font-title text-label-lg text-on-surface">Total Downtime</p>
+      </div>
+      <div class="pt-gutter-sm border-t border-border flex items-center justify-between gap-gutter-xs font-label text-label-md text-charcoal">
+        <span class="truncate tabular-nums">{{ ov.top_downtime_summary or 'Nihil downtime pada periode ini' }}</span>
+        <span class="material-symbols-outlined text-label-lg text-primary-hover shrink-0" aria-hidden="true">arrow_forward</span>
+      </div>
+    </a>
+
+    <!-- 4. Jadwal Meeting Terdekat -->
+    <a href="/workspace/daily-work/meetings"
+       class="h-full rounded-xl bg-surface border border-border p-gutter-lg shadow-sm hover:-translate-y-0.5 hover:border-primary/40 transition-all duration-micro-interaction flex flex-col justify-between gap-gutter-md">
+      <div class="flex items-start justify-between gap-gutter-sm">
+        <span class="font-label text-label-sm uppercase text-primary-hover">Meeting Terdekat</span>
+        <span class="material-symbols-outlined text-title-lg text-primary-hover" aria-hidden="true">groups</span>
+      </div>
+      <div>
+        <p class="font-title text-title-md text-primary-hover tabular-nums mb-gutter-xs">
+          {{ ov.next_meeting.tanggal or '-' }} · {{ ov.next_meeting.waktu or '-' }}
+        </p>
+        <p class="font-title text-label-lg text-on-surface line-clamp-2">{{ ov.next_meeting.nama_aktifitas or 'Belum ada agenda terjadwal' }}</p>
+      </div>
+      <div class="pt-gutter-sm border-t border-border flex items-center justify-between gap-gutter-xs font-label text-label-md text-charcoal">
+        <span class="truncate">PIC: {{ ov.next_meeting.pic or '-' }}</span>
+        <span class="material-symbols-outlined text-label-lg text-primary-hover shrink-0" aria-hidden="true">arrow_forward</span>
+      </div>
+    </a>
+
+  </div>
+
+  <!-- 2. Section Bar Chart (In Between KPI Cards & To-Do/Activity Grid) -->
+  <section id="overview-bar-chart" class="bg-surface border border-border rounded-xl p-gutter-lg shadow-sm flex flex-col gap-gutter-lg">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm pb-gutter-md border-b border-border">
+      <div>
+        <span class="font-label text-label-sm uppercase text-primary-hover block">Distribusi Aktivitas &amp; Promosi</span>
+        <h2 class="font-headline text-title-lg text-on-surface">
+          Ringkasan Jenis Pekerjaan · {{ ov.selected_year_label }}
+        </h2>
+      </div>
+      <div class="flex flex-wrap items-center gap-gutter-md">
+        <span class="font-label text-label-md text-charcoal tabular-nums">
+          Total: <strong class="font-semibold text-on-surface">{{ ov.bar_chart.total }}</strong>
+        </span>
+        <a href="/workspace/daily-work/annual-recap"
+           class="font-label text-label-md text-primary-hover hover:text-ink transition-colors shrink-0">
+          Annual Recap →
+        </a>
+      </div>
+    </div>
+
+    <!-- Clean Dashed-Grid Column Chart matching design reference -->
+    <div class="relative flex gap-gutter-md pt-gutter-sm">
+      <!-- Left Y-Axis Labels -->
+      <div class="h-52 flex flex-col justify-between items-end pr-gutter-xs font-label text-label-sm text-slate tabular-nums select-none shrink-0">
+        {% for tick in ov.bar_chart.ticks_desc %}
+        <span class="leading-none">{{ tick }}</span>
+        {% endfor %}
+      </div>
+
+      <!-- Gridlines + 4 Vertical Bars -->
+      <div class="flex-1 flex flex-col">
+        <div class="relative h-52">
+          <!-- 5 Horizontal Dashed Gridlines -->
+          <div class="absolute inset-0 flex flex-col justify-between pointer-events-none" aria-hidden="true">
+            {% for tick in ov.bar_chart.ticks_desc %}
+            <div class="w-full border-t border-dashed border-border"></div>
+            {% endfor %}
+          </div>
+
+          <!-- 4 Bar Columns -->
+          <div class="relative z-10 h-full grid grid-cols-4 gap-gutter-md sm:gap-gutter-xl items-end px-gutter-sm sm:px-gutter-lg">
+            {% for bar in ov.bar_chart.bars %}
+            <div class="h-full flex flex-col justify-end items-center group relative">
+              {% if bar.count > 0 %}
+              <div class="w-10 sm:w-14 rounded-t-md transition-all duration-component-transition relative {{ 'bg-primary group-hover:bg-primary-hover' if bar.is_peak else 'bg-primary-tint group-hover:bg-primary/35 border border-b-0 border-primary/15' }}"
+                   style="height: {{ bar.height_pct }}%"
+                   title="{{ bar.label }}: {{ bar.count }}">
+                <span class="absolute -top-7 left-1/2 -translate-x-1/2 rounded bg-ink text-on-ink px-2 py-0.5 font-label text-[11px] font-semibold tabular-nums whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-sm">
+                  {{ bar.count }}
+                </span>
+              </div>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- X-Axis Labels + Counts -->
+        <div class="grid grid-cols-4 gap-gutter-md sm:gap-gutter-xl pt-gutter-sm px-gutter-sm sm:px-gutter-lg">
+          {% for bar in ov.bar_chart.bars %}
+          <div class="text-center">
+            <p class="font-label text-label-md text-charcoal">{{ bar.label }}</p>
+            <p class="font-label text-label-sm text-slate tabular-nums">{{ bar.count }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Bottom 2-Column Grid: To-Do In Progress Lintas Tahun | Aktivitas Terbaru Tim -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+    <!-- Left 6 Cols: To-Do In Progress Lintas Tahun -->
+    <section class="lg:col-span-6 bg-surface border border-border rounded-xl p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover block">Checklist Aktif</span>
+          <h2 class="font-headline text-title-lg text-on-surface">To-Do In Progress Lintas Tahun</h2>
+        </div>
+        <a href="/workspace/daily-work/todo"
+           class="font-label text-label-md text-primary-hover hover:text-ink transition-colors shrink-0">
+          Lihat Semua →
+        </a>
+      </div>
+
+      {% if ov.todo_page_items %}
+      <div class="divide-y divide-border">
+        {% for td in ov.todo_page_items %}
+        <div class="py-gutter-md first:pt-0 last:pb-0 flex items-start justify-between gap-gutter-md">
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-gutter-xs mb-1 font-label text-label-sm">
+              <span class="px-gutter-sm py-0.5 rounded-full bg-primary-tint text-primary-hover uppercase">{{ td.kategori }}</span>
+              <span class="text-slate tabular-nums">{{ td.tahun }}</span>
+              <span class="text-border">·</span>
+              <span class="text-charcoal">PIC: {{ td.pic }}</span>
+              {% if td.target %}
+              <span class="text-border">·</span>
+              <span class="text-slate tabular-nums">Target: {{ td.target }}</span>
+              {% endif %}
+            </div>
+            <p class="font-body text-body-md text-on-surface">{{ td.judul }}</p>
+            {% if td.keterangan %}
+            <p class="font-body text-xs text-slate mt-0.5">{{ td.keterangan }}</p>
+            {% endif %}
+          </div>
+
+          {% if can_edit %}
+          <button type="button"
+                  hx-post="/workspace/todo/{{ td.id }}/complete?year={{ ov.selected_year }}&todo_page={{ ov.todo_page }}&act_page={{ ov.act_page }}"
+                  hx-target="#overview-live-region"
+                  hx-swap="outerHTML"
+                  title="Tandai Selesai (Done)"
+                  class="inline-flex items-center gap-gutter-xs rounded-full border border-border bg-canvas hover:bg-success hover:text-on-ink hover:border-success px-gutter-md py-1.5 font-label text-label-sm uppercase text-charcoal transition-colors duration-micro-interaction shrink-0 active:scale-95">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">check</span>
+            <span>Done</span>
+          </button>
+          {% else %}
+          <span class="font-label text-label-sm uppercase text-warning shrink-0 pt-1">In Progress</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {{ overview_pager(ov.todo_page, ov.todo_total_pages, ov.todo_in_progress_count, 'todo_page', 'act_page', ov.act_page, ov.selected_year) }}
+      {% else %}
+      <div class="py-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+        <div class="w-11 h-11 rounded-full bg-success/10 text-success flex items-center justify-center">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">task_alt</span>
+        </div>
+        <p class="font-title text-title-md text-on-surface">Semua To-Do In Progress Sudah Selesai</p>
+        <p class="font-body text-body-md text-slate">Gunakan menu Input Data bila ada tindak lanjut baru.</p>
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- Right 6 Cols: Aktivitas Terbaru Tim -->
+    <section class="lg:col-span-6 bg-surface border border-border rounded-xl p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover block">Activity Log Terbaru</span>
+          <h2 class="font-headline text-title-lg text-on-surface">Aktivitas Terbaru Tim</h2>
+        </div>
+        <a href="/workspace/daily-work/activities"
+           class="font-label text-label-md text-primary-hover hover:text-ink transition-colors shrink-0">
+          Lihat Log →
+        </a>
+      </div>
+
+      {% if ov.act_page_items %}
+      <div class="divide-y divide-border">
+        {% for act in ov.act_page_items %}
+        <div class="py-gutter-md first:pt-0 last:pb-0 flex items-start justify-between gap-gutter-md">
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-gutter-xs mb-1 font-label text-label-sm">
+              <span class="text-primary-hover uppercase">{{ act.sistem }}</span>
+              <span class="text-border">·</span>
+              <span class="text-charcoal tabular-nums">{{ act.no_cr_ir }}</span>
+              <span class="text-border">·</span>
+              <span class="text-slate tabular-nums">{{ act.tanggal }}</span>
+            </div>
+            <p class="font-title text-label-lg text-on-surface mb-0.5">{{ act.nama_aktifitas }}</p>
+            <p class="font-body text-label-md text-slate">UIC: {{ act.uic }} · {{ act.jenis }}{% if act.downtime_total %} · Downtime: {{ act.downtime_total }} dtk{% endif %}</p>
+          </div>
+
+          {% if act.status == 'Done' %}
+          <span class="font-label text-label-sm uppercase px-gutter-sm py-0.5 rounded-full bg-success/10 text-success shrink-0">Done</span>
+          {% elif act.status == 'Fallback' %}
+          <span class="font-label text-label-sm uppercase px-gutter-sm py-0.5 rounded-full bg-danger/10 text-danger shrink-0">Fallback</span>
+          {% else %}
+          <span class="font-label text-label-sm uppercase px-gutter-sm py-0.5 rounded-full bg-warning/10 text-warning shrink-0">{{ act.status }}</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {{ overview_pager(ov.act_page, ov.act_total_pages, ov.recent_activities|length, 'act_page', 'todo_page', ov.todo_page, ov.selected_year) }}
+      {% else %}
+      <div class="py-gutter-xl text-center">
+        <p class="font-body text-body-md text-slate">Belum ada catatan aktivitas pada periode yang dipilih.</p>
+      </div>
+      {% endif %}
+    </section>
+
+  </div>
+
+</div>

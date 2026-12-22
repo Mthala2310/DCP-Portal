@@ -1,0 +1,564 @@
+{% extends "base.html" %}
+
+{% block title %}Activity &amp; Deployment — Workspace DCP Portal{% endblock %}
+
+{% block content %}
+<script id="activities-init" type="application/json">{{ {
+  "year": act.selected_year,
+  "month": act.selected_month,
+  "jenis": act.selected_jenis,
+  "sistem": act.selected_sistem,
+  "uic": act.selected_uic,
+  "status": act.selected_status,
+  "q": act.query,
+  "page": act.page,
+  "today_iso": act.today_iso,
+  "default_uic": current_user.nama_lengkap or current_user.username,
+  "sistem_options": act.sistem_filter_options,
+  "uic_options": act.uic_filter_options,
+  "status_options": act.status_filter_options
+} | tojson }}</script>
+
+<div id="workspace-activities"
+     x-data="{
+       drawerOpen: false,
+       drawerMode: 'create',
+       deleteOpen: false,
+       deleteTarget: null,
+       isLoading: false,
+       year: '2026',
+       month: 'Semua',
+       jenis: 'Semua',
+       sistem: 'Semua',
+       uic: 'Semua',
+       status: 'Semua',
+       q: '',
+       page: 1,
+       todayIso: '',
+       defaultUic: '',
+       sistemOptions: ['Semua'],
+       uicOptions: ['Semua'],
+       statusOptions: ['Semua'],
+       form: {
+         item_id: '',
+         sheet_name: '',
+         row_number: 0,
+         tanggal: '',
+         sistem: '',
+         no_cr_ir: '',
+         nama_aktifitas: '',
+         diskripsi: '',
+         uic: '',
+         keterangan: '',
+         status: 'Done',
+         dt_xpora: 0,
+         dt_gbonline: 0,
+         dt_cxo: 0,
+         dt_edc: 0,
+         dt_dashboard_bg: 0,
+         dt_bau: 0
+       },
+       toastOpen: false,
+       toastMsg: '',
+       toastTimer: null,
+       init() {
+         try {
+           const cfg = JSON.parse(document.getElementById('activities-init').textContent);
+           this.year = cfg.year || '2026';
+           this.month = cfg.month || 'Semua';
+           this.jenis = cfg.jenis || 'Semua';
+           this.sistem = cfg.sistem || 'Semua';
+           this.uic = cfg.uic || 'Semua';
+           this.status = cfg.status || 'Semua';
+           this.q = cfg.q || '';
+           this.page = Number(cfg.page || 1);
+           this.todayIso = cfg.today_iso || '';
+           this.defaultUic = cfg.default_uic || '';
+           this.sistemOptions = cfg.sistem_options || ['Semua'];
+           this.uicOptions = cfg.uic_options || ['Semua'];
+           this.statusOptions = cfg.status_options || ['Semua'];
+         } catch (e) {}
+       },
+       syncMeta() {
+         try {
+           const el = document.getElementById('activities-options-payload');
+           if (!el) return;
+           const meta = JSON.parse(el.textContent);
+           if (Array.isArray(meta.sistem)) this.sistemOptions = meta.sistem;
+           if (Array.isArray(meta.uic)) this.uicOptions = meta.uic;
+           if (Array.isArray(meta.status)) this.statusOptions = meta.status;
+           if (meta.page) this.page = Number(meta.page);
+         } catch (e) {}
+       },
+       refreshActivities(resetPage = true) {
+         if (resetPage) this.page = 1;
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('GET', '/workspace/partials/activities', {
+             target: '#activities-live-region',
+             swap: 'outerHTML',
+             values: {
+               year: this.year,
+               month: this.month,
+               jenis: this.jenis,
+               sistem: this.sistem,
+               uic: this.uic,
+               status: this.status,
+               q: this.q,
+               page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       goToPage(nextPage) {
+         this.page = Math.max(1, Number(nextPage || 1));
+         this.refreshActivities(false);
+       },
+       hasActiveFilters() {
+         return this.year !== '2026' || this.month !== 'Semua' || this.jenis !== 'Semua' || this.sistem !== 'Semua' || this.uic !== 'Semua' || this.status !== 'Semua' || this.q !== '';
+       },
+       resetFilters() {
+         this.year = '2026';
+         this.month = 'Semua';
+         this.jenis = 'Semua';
+         this.sistem = 'Semua';
+         this.uic = 'Semua';
+         this.status = 'Semua';
+         this.q = '';
+         this.refreshActivities(true);
+       },
+       openCreate() {
+         this.drawerMode = 'create';
+         this.form = {
+           item_id: '',
+           sheet_name: '',
+           row_number: 0,
+           tanggal: this.todayIso,
+           sistem: '',
+           no_cr_ir: '',
+           nama_aktifitas: '',
+           diskripsi: '',
+           uic: this.defaultUic,
+           keterangan: '',
+           status: 'Done',
+           dt_xpora: 0,
+           dt_gbonline: 0,
+           dt_cxo: 0,
+           dt_edc: 0,
+           dt_dashboard_bg: 0,
+           dt_bau: 0
+         };
+         this.drawerOpen = true;
+       },
+       openEdit(row) {
+         const dt = row.downtime || {};
+         this.drawerMode = 'edit';
+         this.form = {
+           item_id: row.id || '',
+           sheet_name: row.sheet_label || row.bulan_sheet || '',
+           row_number: Number(row.row_number || 0),
+           tanggal: (row.tanggal && /^\d{4}-\d{2}-\d{2}/.test(row.tanggal)) ? row.tanggal.slice(0, 10) : this.todayIso,
+           sistem: row.sistem && row.sistem !== '-' ? row.sistem : '',
+           no_cr_ir: row.no_cr_ir && row.no_cr_ir !== '-' ? row.no_cr_ir : '',
+           nama_aktifitas: row.nama_aktifitas && row.nama_aktifitas !== '-' ? row.nama_aktifitas : '',
+           diskripsi: row.diskripsi && row.diskripsi !== '-' ? row.diskripsi : '',
+           uic: row.uic && row.uic !== '-' ? row.uic : this.defaultUic,
+           keterangan: row.keterangan && row.keterangan !== '-' ? row.keterangan : '',
+           status: row.status && row.status !== '-' ? row.status : 'Done',
+           dt_xpora: Number(dt.xpora || 0),
+           dt_gbonline: Number(dt.gbonline || 0),
+           dt_cxo: Number(dt.cxo || 0),
+           dt_edc: Number(dt.edc || 0),
+           dt_dashboard_bg: Number(dt.dashboard_bg || 0),
+           dt_bau: Number(dt.bau || 0)
+         };
+         this.drawerOpen = true;
+       },
+       promptDelete(row) {
+         this.deleteTarget = row;
+         this.deleteOpen = true;
+       },
+       exportHref() {
+         return '/workspace/daily-work/activities/export.xlsx'
+           + '?year=' + encodeURIComponent(this.year)
+           + '&month=' + encodeURIComponent(this.month)
+           + '&jenis=' + encodeURIComponent(this.jenis)
+           + '&sistem=' + encodeURIComponent(this.sistem)
+           + '&uic=' + encodeURIComponent(this.uic)
+           + '&status=' + encodeURIComponent(this.status)
+           + '&q=' + encodeURIComponent(this.q);
+       }
+     }"
+     @workspace-toast.window="toastMsg = ($event.detail && $event.detail.message) ? $event.detail.message : 'Perubahan tersimpan'; toastOpen = true; clearTimeout(toastTimer); toastTimer = setTimeout(() => toastOpen = false, 3000)"
+     @keydown.window.escape="drawerOpen = false; deleteOpen = false"
+     class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-section flex flex-col gap-gutter-lg">
+
+  <!-- 1. Clean Page Header + Compact Right Toolbar -->
+<header class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+    <div>
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-1 tabular-nums">
+        Daily Work · {{ act.today_label }}
+      </span>
+      <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface">
+        Activity &amp; Deployment
+      </h1>
+    </div>
+
+    <div role="group" aria-label="Aksi halaman" class="{{ workspace_toolbar_with_year }}">
+      <div class="relative inline-flex items-center">
+        <span class="material-symbols-outlined text-label-lg text-primary-hover absolute left-2.5 pointer-events-none" aria-hidden="true">calendar_month</span>
+        <select x-model="year"
+                @change="refreshActivities(true)"
+                aria-label="Filter Tahun Activity"
+                class="{{ workspace_toolbar_select }}">
+          {% for y_opt in year_options %}
+          <option value="{{ y_opt }}" {% if y_opt == act.selected_year %}selected{% endif %}>
+            {{ 'Semua Tahun' if y_opt == 'Semua' else 'Tahun ' ~ y_opt }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <a :href="exportHref()"
+         href="/workspace/daily-work/activities/export.xlsx?year={{ act.selected_year | urlencode }}&month={{ act.selected_month | urlencode }}"
+         hx-boost="false"
+         title="Download Excel"
+         class="{{ workspace_toolbar_export }} border-l border-border">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
+        <span>Excel</span>
+      </a>
+
+      {% if can_edit %}
+      <button type="button"
+              @click="openCreate()"
+              class="{{ workspace_toolbar_primary }} col-span-2">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+        <span>Catat Aktivitas</span>
+      </button>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- 2. Minimal 1-Row Filter Toolbar (Bulan, Jenis, Sistem, UIC, Status, Search) + Active Chips (#FFF1EB) -->
+  <div class="flex flex-col gap-gutter-sm">
+    <div class="flex flex-wrap items-center gap-2">
+      <select x-model="month"
+              @change="refreshActivities(true)"
+              aria-label="Filter Bulan"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer">
+        {% for m_opt in month_options %}
+        <option value="{{ m_opt }}">{{ 'Semua Bulan' if m_opt == 'Semua' else m_opt }}</option>
+        {% endfor %}
+      </select>
+
+      <select x-model="jenis"
+              @change="refreshActivities(true)"
+              aria-label="Filter Jenis Aktivitas"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer">
+        {% for j_opt in jenis_options %}
+        <option value="{{ j_opt }}">{{ 'Semua Jenis' if j_opt == 'Semua' else j_opt }}</option>
+        {% endfor %}
+      </select>
+
+      <select x-model="sistem"
+              @change="refreshActivities(true)"
+              aria-label="Filter Sistem"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[175px]">
+        <template x-for="opt in sistemOptions" :key="opt">
+          <option :value="opt" x-text="opt === 'Semua' ? 'Semua Sistem' : opt"></option>
+        </template>
+      </select>
+
+      <select x-model="uic"
+              @change="refreshActivities(true)"
+              aria-label="Filter UIC"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[160px]">
+        <template x-for="opt in uicOptions" :key="opt">
+          <option :value="opt" x-text="opt === 'Semua' ? 'Semua UIC' : opt"></option>
+        </template>
+      </select>
+
+      <select x-model="status"
+              @change="refreshActivities(true)"
+              aria-label="Filter Status"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[165px]">
+        <template x-for="opt in statusOptions" :key="opt">
+          <option :value="opt" x-text="opt === 'Semua' ? 'Semua Status' : (opt === '-' ? 'Kosong (-)' : opt)"></option>
+        </template>
+      </select>
+
+      <div class="relative flex-1 min-w-[210px]">
+        <span class="material-symbols-outlined text-label-lg text-slate absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+        <input type="search"
+               x-model="q"
+               @input.debounce.300ms="refreshActivities(true)"
+               @keydown.enter.prevent="refreshActivities(true)"
+               placeholder="Cari CR/IR, aktifitas, diskripsi, keterangan..."
+               class="w-full pl-9 pr-4 py-1.5 rounded-full border border-border bg-surface focus:border-primary focus:ring-primary/20 font-body text-label-md text-on-surface placeholder:text-slate">
+      </div>
+    </div>
+
+    <!-- Removable Active Filter Chips (#FFF1EB per ver4 Bab 7.2.2) -->
+    <div x-show="hasActiveFilters()" x-cloak class="flex flex-wrap items-center gap-1.5 text-xs">
+      <button type="button" x-show="year !== '2026'" @click="year = '2026'; refreshActivities(true)"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary-tint text-primary-hover font-label font-medium">
+        <span x-text="'Tahun: ' + year"></span>
+        <span class="material-symbols-outlined text-xs" aria-hidden="true">close</span>
+      </button>
+      <button type="button" x-show="month !== 'Semua'" @click="month = 'Semua'; refreshActivities(true)"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary-tint text-primary-hover font-label font-medium">
+        <span x-text="'Bulan: ' + month"></span>
+        <span class="material-symbols-outlined text-xs" aria-hidden="true">close</span>
+      </button>
+      <button type="button" x-show="jenis !== 'Semua'" @click="jenis = 'Semua'; refreshActivities(true)"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary-tint text-primary-hover font-label font-medium">
+        <span x-text="'Jenis: ' + jenis"></span>
+        <span class="material-symbols-outlined text-xs" aria-hidden="true">close</span>
+      </button>
+      <button type="button" x-show="sistem !== 'Semua'" @click="sistem = 'Semua'; refreshActivities(true)"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary-tint text-primary-hover font-label font-medium">
+        <span x-text="'Sistem: ' + sistem"></span>
+        <span class="material-symbols-outlined text-xs" aria-hidden="true">close</span>
+      </button>
+      <button type="button" x-show="uic !== 'Semua'" @click="uic = 'Semua'; refreshActivities(true)"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary-tint text-primary-hover font-label font-medium">
+        <span x-text="'UIC: ' + uic"></span>
+        <span class="material-symbols-outlined text-xs" aria-hidden="true">close</span>
+      </button>
+      <button type="button" x-show="status !== 'Semua'" @click="status = 'Semua'; refreshActivities(true)"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary-tint text-primary-hover font-label font-medium">
+        <span x-text="'Status: ' + (status === '-' ? 'Kosong' : status)"></span>
+        <span class="material-symbols-outlined text-xs" aria-hidden="true">close</span>
+      </button>
+      <button type="button" x-show="q !== ''" @click="q = ''; refreshActivities(true)"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary-tint text-primary-hover font-label font-medium">
+        <span x-text="'Cari: ' + q"></span>
+        <span class="material-symbols-outlined text-xs" aria-hidden="true">close</span>
+      </button>
+      <button type="button" @click="resetFilters()" class="font-label text-primary-hover hover:text-ink px-2 py-1">
+        Reset Semua
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. HTMX Swappable Content + Loading Overlay -->
+  <div class="relative">
+    <div x-show="isLoading"
+         x-cloak
+         x-transition.opacity.duration.150ms
+         class="absolute inset-0 z-20 rounded-xl bg-canvas/70 backdrop-blur-[1px] flex items-start justify-center pt-14"
+         role="status"
+         aria-live="polite">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border shadow-md font-label text-label-md text-on-surface">
+        <span class="material-symbols-outlined text-label-lg text-primary animate-spin" aria-hidden="true">progress_activity</span>
+        <span>Menarik data Google Sheets...</span>
+      </div>
+    </div>
+    {% include "partials/workspace_activities_content.html" %}
+  </div>
+
+  {% if can_edit %}
+  <!-- Slide-Over Drawer: Tambah / Edit Aktivitas (Auto-routing ke sheet bulanan Code.gs) -->
+  <div x-show="drawerOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="activities-drawer-title">
+    <div @click="drawerOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+
+    <div x-show="drawerOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-lg max-h-[90vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover"
+                x-text="drawerMode === 'edit' ? ('Edit · ' + form.sheet_name) : 'Auto-Route Sheet Bulanan'"></span>
+          <h2 id="activities-drawer-title" class="font-title text-title-lg text-on-surface"
+              x-text="drawerMode === 'edit' ? 'Perbarui Aktivitas' : 'Catat Aktivitas &amp; Deployment'"></h2>
+        </div>
+        <button type="button"
+                @click="drawerOpen = false"
+                aria-label="Tutup form"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal transition-colors">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <form hx-post="/workspace/daily-work/activities"
+            hx-target="#activities-live-region"
+            hx-swap="outerHTML"
+            hx-indicator="#act-save-spin"
+            hx-disabled-elt="find button[type='submit']"
+            @htmx:after-request="if($event.detail.successful){ drawerOpen = false; syncMeta(); }"
+            class="flex flex-col gap-gutter-md">
+        <input type="hidden" name="sheet_name" :value="form.sheet_name">
+        <input type="hidden" name="row_number" :value="form.row_number">
+        <input type="hidden" name="item_id" :value="form.item_id">
+        <input type="hidden" name="active_year" :value="year">
+        <input type="hidden" name="active_month" :value="month">
+        <input type="hidden" name="active_jenis" :value="jenis">
+        <input type="hidden" name="active_sistem" :value="sistem">
+        <input type="hidden" name="active_uic" :value="uic">
+        <input type="hidden" name="active_status" :value="status">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="act-log-tanggal" class="block font-label text-label-md text-on-surface mb-1">Tanggal</label>
+            <input id="act-log-tanggal" type="date" name="tanggal" x-model="form.tanggal" required
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          </div>
+          <div>
+            <label for="act-log-cr" class="block font-label text-label-md text-on-surface mb-1">No. CR/IR</label>
+            <input id="act-log-cr" type="text" name="no_cr_ir" x-model="form.no_cr_ir" placeholder="Nomor referensi"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          </div>
+        </div>
+
+        <div>
+          <label for="act-log-sistem" class="block font-label text-label-md text-on-surface mb-1">Sistem</label>
+          <input id="act-log-sistem" type="text" name="sistem" list="act-log-sistem-list" x-model="form.sistem" required
+                 placeholder="BNIdirect Reguler / BNIdirect Cash / BNI Xpora"
+                 class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          <datalist id="act-log-sistem-list">
+            {% for sys_opt in system_options %}
+            <option value="{{ sys_opt }}"></option>
+            {% endfor %}
+          </datalist>
+        </div>
+
+        <div>
+          <label for="act-log-nama" class="block font-label text-label-md text-on-surface mb-1">Nama Aktifitas</label>
+          <input id="act-log-nama" type="text" name="nama_aktifitas" x-model="form.nama_aktifitas" required
+                 placeholder="Contoh: promosi CR / perbaikan IR / promosi MR"
+                 class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+        </div>
+
+        <div>
+          <label for="act-log-diskripsi" class="block font-label text-label-md text-on-surface mb-1">Diskripsi</label>
+          <textarea id="act-log-diskripsi" name="diskripsi" rows="2" x-model="form.diskripsi"
+                    placeholder="Detail perubahan atau catatan deployment"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+          <div>
+            <label for="act-log-uic" class="block font-label text-label-md text-on-surface mb-1">UIC</label>
+            <input id="act-log-uic" type="text" name="uic" list="act-log-uic-list" x-model="form.uic" placeholder="Nama PIC / UIC"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+            <datalist id="act-log-uic-list">
+              {% for pic_opt in pic_options %}
+              <option value="{{ pic_opt }}"></option>
+              {% endfor %}
+            </datalist>
+          </div>
+          <div>
+            <label for="act-log-ket" class="block font-label text-label-md text-on-surface mb-1">Keterangan</label>
+            <input id="act-log-ket" type="text" name="keterangan" x-model="form.keterangan" placeholder="Catatan"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          </div>
+          <div>
+            <label for="act-log-status" class="block font-label text-label-md text-on-surface mb-1">Status</label>
+            <input id="act-log-status" type="text" name="status" list="act-log-status-list" x-model="form.status" required
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+            <datalist id="act-log-status-list">
+              {% for st_opt in status_options %}
+              <option value="{{ st_opt }}"></option>
+              {% endfor %}
+            </datalist>
+          </div>
+        </div>
+
+        <div>
+          <span class="block font-label text-label-md text-on-surface mb-1">Downtime (detik per sistem)</span>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="text-xs text-slate">Xpora <input type="number" min="0" name="dt_xpora" x-model.number="form.dt_xpora" class="mt-0.5 w-full rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs text-on-surface tabular-nums"></label>
+            <label class="text-xs text-slate">GB Online <input type="number" min="0" name="dt_gbonline" x-model.number="form.dt_gbonline" class="mt-0.5 w-full rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs text-on-surface tabular-nums"></label>
+            <label class="text-xs text-slate">CXO <input type="number" min="0" name="dt_cxo" x-model.number="form.dt_cxo" class="mt-0.5 w-full rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs text-on-surface tabular-nums"></label>
+            <label class="text-xs text-slate">EDC <input type="number" min="0" name="dt_edc" x-model.number="form.dt_edc" class="mt-0.5 w-full rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs text-on-surface tabular-nums"></label>
+            <label class="text-xs text-slate">Dash. BG <input type="number" min="0" name="dt_dashboard_bg" x-model.number="form.dt_dashboard_bg" class="mt-0.5 w-full rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs text-on-surface tabular-nums"></label>
+            <label class="text-xs text-slate">BAU <input type="number" min="0" name="dt_bau" x-model.number="form.dt_bau" class="mt-0.5 w-full rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs text-on-surface tabular-nums"></label>
+          </div>
+        </div>
+
+        <p class="font-body text-xs text-slate" x-show="drawerMode === 'create'">
+          Disimpan otomatis ke sheet bulan sesuai Tanggal (misal <code>15 Maret 2026</code> → sheet <code>Maret 2026</code>).
+        </p>
+
+        <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+          <button type="button"
+                  @click="drawerOpen = false"
+                  class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal transition-colors">
+            Batal
+          </button>
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md transition-colors shadow-sm disabled:opacity-60">
+            <span x-text="drawerMode === 'edit' ? 'Simpan Perubahan' : 'Simpan ke Sheet Bulanan'">Simpan ke Sheet Bulanan</span>
+            <span id="act-save-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Konfirmasi Hapus Modal -->
+  <div x-show="deleteOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md"
+       role="dialog"
+       aria-modal="true">
+    <div @click="deleteOpen = false" class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full max-w-md bg-surface rounded-xl border border-border shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+      <div>
+        <span class="font-label text-label-sm uppercase text-danger">Konfirmasi Hapus</span>
+        <h3 class="font-title text-title-md text-on-surface mt-1">Hapus baris aktivitas ini?</h3>
+        <p class="font-body text-label-md text-slate mt-1"
+           x-text="deleteTarget ? ((deleteTarget.sheet_label || '') + ' · ' + (deleteTarget.nama_aktifitas || '') + ' (' + (deleteTarget.no_cr_ir || '-') + ')') : ''"></p>
+      </div>
+      <form hx-post="/workspace/daily-work/activities/delete"
+            hx-target="#activities-live-region"
+            hx-swap="outerHTML"
+            @htmx:after-request="if($event.detail.successful){ deleteOpen = false; syncMeta(); }"
+            class="flex items-center justify-end gap-gutter-sm">
+        <input type="hidden" name="sheet_name" :value="deleteTarget ? (deleteTarget.sheet_label || deleteTarget.bulan_sheet || '') : ''">
+        <input type="hidden" name="row_number" :value="deleteTarget ? (deleteTarget.row_number || 0) : 0">
+        <input type="hidden" name="item_id" :value="deleteTarget ? (deleteTarget.id || '') : ''">
+        <input type="hidden" name="active_year" :value="year">
+        <input type="hidden" name="active_month" :value="month">
+        <input type="hidden" name="active_jenis" :value="jenis">
+        <input type="hidden" name="active_sistem" :value="sistem">
+        <input type="hidden" name="active_uic" :value="uic">
+        <input type="hidden" name="active_status" :value="status">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+        <button type="button" @click="deleteOpen = false"
+                class="px-4 py-1.5 rounded-full border border-border bg-canvas font-label text-label-md text-charcoal">Batal</button>
+        <button type="submit"
+                class="px-4 py-1.5 rounded-full bg-danger hover:bg-danger/90 text-on-ink font-label text-label-md">Hapus Baris</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Dark Pill Toast Notification (Bab 8) -->
+  <div x-show="toastOpen"
+       x-cloak
+       x-transition.opacity.duration.200ms
+       class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-2.5 rounded-full bg-ink text-on-ink shadow-xl flex items-center gap-gutter-sm font-label text-label-md"
+       role="status"
+       aria-live="polite">
+    <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">check_circle</span>
+    <span x-text="toastMsg"></span>
+  </div>
+</div>
+{% endblock %}

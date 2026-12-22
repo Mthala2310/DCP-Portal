@@ -1,0 +1,519 @@
+{% extends "base.html" %}
+
+{% block title %}BA Deployment — Workspace DCP Portal{% endblock %}
+
+{% block content %}
+<script id="ba-init" type="application/json">{{ {
+  "year": ba.filters.year,
+  "sistem": ba.filters.sistem,
+  "pic": ba.filters.pic,
+  "status": ba.filters.status,
+  "q": ba.filters.q,
+  "page": ba.page,
+  "sistem_options": ba.sistem_options,
+  "pic_options": ba.pic_options,
+  "status_options": ba.status_options
+} | tojson }}</script>
+
+<div id="workspace-ba-deployment"
+     x-data="{
+       drawerOpen: false,
+       drawerMode: 'create',
+       detailOpen: false,
+       detailRow: null,
+       deleteOpen: false,
+       deleteTarget: null,
+       isLoading: false,
+       year: 'Semua',
+       sistem: 'Semua',
+       pic: 'Semua',
+       status: 'Semua',
+       q: '',
+       page: 1,
+       sistemOptions: [],
+       picOptions: [],
+       statusOptions: [],
+       form: {
+         row_number: 0,
+         item_id: '',
+         prod_date: '',
+         sistem: '',
+         cr_ir_mr_no: '',
+         description: '',
+         pic: '',
+         status: ''
+       },
+       toastOpen: false,
+       toastMsg: '',
+       toastTimer: null,
+       init() {
+         try {
+           const cfg = JSON.parse(document.getElementById('ba-init').textContent);
+           this.year = cfg.year || 'Semua';
+           this.sistem = cfg.sistem || 'Semua';
+           this.pic = cfg.pic || 'Semua';
+           this.status = cfg.status || 'Semua';
+           this.q = cfg.q || '';
+           this.page = Number(cfg.page || 1);
+           this.sistemOptions = cfg.sistem_options || [];
+           this.picOptions = cfg.pic_options || [];
+           this.statusOptions = cfg.status_options || [];
+         } catch (e) {}
+       },
+       syncMeta() {
+         try {
+           const el = document.getElementById('ba-meta-payload');
+           if (!el) return;
+           const meta = JSON.parse(el.textContent);
+           if (Array.isArray(meta.sistem_options)) this.sistemOptions = meta.sistem_options;
+           if (Array.isArray(meta.pic_options)) this.picOptions = meta.pic_options;
+           if (Array.isArray(meta.status_options)) this.statusOptions = meta.status_options;
+           if (meta.page) this.page = Number(meta.page);
+         } catch (e) {}
+       },
+       hasActiveFilters() {
+         return this.year !== 'Semua' || this.sistem !== 'Semua' || this.pic !== 'Semua' || this.status !== 'Semua' || (this.q && this.q.trim() !== '');
+       },
+       refreshBa(resetPage = true) {
+         if (resetPage) this.page = 1;
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('GET', '/workspace/partials/ba-deployment', {
+             target: '#ba-live-region',
+             swap: 'outerHTML',
+             values: {
+               year: this.year,
+               sistem: this.sistem,
+               pic: this.pic,
+               status: this.status,
+               q: this.q,
+               page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       resetFilters() {
+         this.year = 'Semua';
+         this.sistem = 'Semua';
+         this.pic = 'Semua';
+         this.status = 'Semua';
+         this.q = '';
+         this.refreshBa(true);
+       },
+       goToPage(p) {
+         this.page = Number(p || 1);
+         this.refreshBa(false);
+       },
+       exportHref() {
+         const params = new URLSearchParams({
+           year: this.year,
+           sistem: this.sistem,
+           pic: this.pic,
+           status: this.status,
+           q: this.q
+         });
+         return '/workspace/requests-releases/ba-deployment/export.xlsx?' + params.toString();
+       },
+       todayIso() {
+         const now = new Date();
+         const mm = String(now.getMonth() + 1).padStart(2, '0');
+         const dd = String(now.getDate()).padStart(2, '0');
+         return `${now.getFullYear()}-${mm}-${dd}`;
+       },
+       openDetail(row) {
+         if (!row) return;
+         this.detailRow = row;
+         this.detailOpen = true;
+       },
+       openCreate() {
+         this.drawerMode = 'create';
+         this.form = {
+           row_number: 0,
+           item_id: '',
+           prod_date: this.todayIso(),
+           sistem: '',
+           cr_ir_mr_no: '',
+           description: '',
+           pic: '',
+           status: this.statusOptions[0] || 'Note promote pvcs ada, BA Deployment ada'
+         };
+         this.drawerOpen = true;
+       },
+       openEdit(row) {
+         if (!row) return;
+         this.detailOpen = false;
+         this.drawerMode = 'edit';
+         this.form = {
+           row_number: Number(row.rowNumber || 0),
+           item_id: row.id || '',
+           prod_date: row.prod_date || '',
+           sistem: row.sistem || '',
+           cr_ir_mr_no: row.cr_ir_mr_no || '',
+           description: row.description || '',
+           pic: row.pic || '',
+           status: row.status || ''
+         };
+         this.drawerOpen = true;
+       },
+       promptDelete(row) {
+         if (!row) return;
+         this.deleteTarget = row;
+         this.deleteOpen = true;
+       },
+       showToast(msg) {
+         this.toastMsg = msg || 'Perubahan BA Deployment tersimpan';
+         this.toastOpen = true;
+         if (this.toastTimer) clearTimeout(this.toastTimer);
+         this.toastTimer = setTimeout(() => { this.toastOpen = false; }, 3200);
+       }
+     }"
+     @htmx:before-request.window="if ($event.detail.elt && $event.detail.elt.closest('#workspace-ba-deployment')) { isLoading = true; }"
+     @htmx:after-request.window="isLoading = false"
+     @htmx:response-error.window="isLoading = false; showToast('Gagal memproses permintaan ke server')"
+     @workspace-toast.window="showToast($event.detail && $event.detail.message ? $event.detail.message : 'Berhasil diperbarui')"
+     @keydown.window.escape="drawerOpen = false; detailOpen = false; deleteOpen = false"
+     class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-section flex flex-col gap-gutter-lg">
+
+  <!-- 1. Clean Page Header + Compact Right Toolbar (Sama persis dengan List Meeting & Referensi SR MR) -->
+<header class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+    <div>
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-1 tabular-nums">
+        Requests &amp; Releases · {{ ba.today_label }}
+      </span>
+      <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface">
+        Berita Acara (BA) Deployment
+      </h1>
+    </div>
+
+    <div role="group" aria-label="Aksi halaman" class="{{ workspace_toolbar_with_year }}">
+      <div class="relative inline-flex items-center">
+        <span class="material-symbols-outlined text-label-lg text-primary-hover absolute left-2.5 pointer-events-none" aria-hidden="true">calendar_month</span>
+        <select x-model="year"
+                @change="refreshBa(true)"
+                aria-label="Filter Tahun BA Deployment"
+                class="{{ workspace_toolbar_select }}">
+          {% for y_opt in ba.year_options %}
+          <option value="{{ y_opt }}" {% if y_opt == ba.filters.year %}selected{% endif %}>
+            {{ 'Semua Tahun' if y_opt == 'Semua' else 'Tahun ' ~ y_opt }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <a :href="exportHref()"
+         href="/workspace/requests-releases/ba-deployment/export.xlsx"
+         hx-boost="false"
+         title="Download Excel"
+         class="{{ workspace_toolbar_export }} border-l border-border">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
+        <span>Excel</span>
+      </a>
+
+      {% if can_edit %}
+      <button type="button"
+              @click="openCreate()"
+              class="{{ workspace_toolbar_primary }} col-span-2">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+        <span>Tambah BA</span>
+      </button>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- 2. Clean 1-Row Filter Bar -->
+  <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+    <div class="relative w-full sm:w-72">
+      <span class="material-symbols-outlined text-label-lg text-slate absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+      <input type="search"
+             x-model="q"
+             @input.debounce.300ms="refreshBa(true)"
+             @keydown.enter.prevent="refreshBa(true)"
+             placeholder="Cari CR/IR/MR, sistem, deskripsi..."
+             class="w-full pl-9 pr-4 py-1.5 rounded-full border border-border bg-surface focus:border-primary focus:ring-primary/20 font-body text-label-md text-on-surface placeholder:text-slate">
+    </div>
+
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <select x-model="sistem"
+              @change="refreshBa(true)"
+              aria-label="Filter Sistem BA Deployment"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[200px]">
+        {% for opt in ba.sistem_filters %}
+        <option value="{{ opt }}">{{ 'Semua Sistem' if opt == 'Semua' else opt }}</option>
+        {% endfor %}
+      </select>
+
+      <select x-model="pic"
+              @change="refreshBa(true)"
+              aria-label="Filter PIC BA Deployment"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[175px]">
+        {% for opt in ba.pic_filters %}
+        <option value="{{ opt }}">{{ 'Semua PIC' if opt == 'Semua' else opt }}</option>
+        {% endfor %}
+      </select>
+
+      <select x-model="status"
+              @change="refreshBa(true)"
+              aria-label="Filter Status BA Deployment"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer max-w-[230px]">
+        {% for opt in ba.status_filters %}
+        <option value="{{ opt }}">{{ 'Semua Status BA' if opt == 'Semua' else opt }}</option>
+        {% endfor %}
+      </select>
+
+      <button type="button"
+              x-show="hasActiveFilters()"
+              x-cloak
+              @click="resetFilters()"
+              class="font-label text-label-md text-primary-hover hover:text-ink shrink-0 transition-colors">
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. HTMX Swappable Table & Mobile Cards + Frosted Loading Overlay -->
+  <div class="relative">
+    <div x-show="isLoading"
+         x-cloak
+         x-transition.opacity.duration.150ms
+         class="absolute inset-0 z-20 rounded-xl bg-canvas/70 backdrop-blur-[1px] flex items-start justify-center pt-14"
+         role="status"
+         aria-live="polite">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border shadow-md font-label text-label-md text-on-surface">
+        <span class="material-symbols-outlined text-label-lg text-primary animate-spin" aria-hidden="true">progress_activity</span>
+        <span>Menarik data Google Sheets...</span>
+      </div>
+    </div>
+    {% include "partials/workspace_ba_deployment_content.html" %}
+  </div>
+
+  <!-- Detail Inspector Slide-Over Drawer -->
+  <div x-show="detailOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="ba-detail-title">
+    <div @click="detailOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div x-show="detailOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-2xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-mono text-xs text-primary-hover tabular-nums"
+                x-text="detailRow ? ((detailRow.prod_date || '-') + ' · CR/IR/MR: ' + (detailRow.cr_ir_mr_no || '-')) : ''"></span>
+          <h2 id="ba-detail-title" class="font-title text-title-md text-on-surface mt-0.5"
+              x-text="detailRow ? (detailRow.sistem || 'Detail BA Deployment') : ''"></h2>
+        </div>
+        <button type="button" @click="detailOpen = false" aria-label="Tutup detail"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <template x-if="detailRow">
+        <div class="flex flex-col gap-gutter-md">
+          <div class="grid grid-cols-2 gap-gutter-sm rounded-xl bg-canvas border border-border p-3 text-xs">
+            <div><span class="font-label text-slate uppercase block">Prod Date</span><span class="tabular-nums font-medium text-on-surface" x-text="detailRow.prod_date || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">CR/IR/MR No.</span><span class="font-mono font-semibold text-on-surface" x-text="detailRow.cr_ir_mr_no || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">Sistem</span><span class="font-semibold text-on-surface" x-text="detailRow.sistem || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">PIC</span><span class="font-semibold text-on-surface" x-text="detailRow.pic || '-'"></span></div>
+            <div class="col-span-2"><span class="font-label text-slate uppercase block">Status BA Deployment</span><span class="font-semibold text-on-surface" x-text="detailRow.status || '-'"></span></div>
+          </div>
+
+          <div class="rounded-xl bg-canvas border border-border p-4 text-xs space-y-1">
+            <span class="font-label text-slate uppercase block">Description</span>
+            <p class="font-body text-on-surface whitespace-pre-line leading-relaxed" x-text="detailRow.description || '-'"></p>
+          </div>
+        </div>
+      </template>
+
+      {% if can_edit %}
+      <div class="flex items-center justify-end gap-gutter-sm pt-2 border-t border-border">
+        <button type="button" @click="openEdit(detailRow)"
+                class="inline-flex items-center gap-1.5 rounded-full bg-primary hover:bg-primary-hover text-on-ink px-4 py-1.5 font-label text-label-md">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+          <span>Edit Baris Ini</span>
+        </button>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if can_edit %}
+  <!-- Slide-Over Drawer: Tambah / Edit BA Deployment -->
+  <div x-show="drawerOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="ba-drawer-title">
+    <div @click="drawerOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+
+    <div x-show="drawerOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-2xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover">Sheet BA Deployment</span>
+          <h2 id="ba-drawer-title" class="font-title text-title-lg text-on-surface"
+              x-text="drawerMode === 'edit' ? 'Perbarui BA Deployment' : 'Tambah BA Deployment'"></h2>
+        </div>
+        <button type="button" @click="drawerOpen = false" aria-label="Tutup form"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <datalist id="ba-sistem-list">
+        {% for opt in ba.sistem_options %}
+        <option value="{{ opt }}"></option>
+        {% endfor %}
+      </datalist>
+      <datalist id="ba-pic-list">
+        {% for opt in ba.pic_options %}
+        <option value="{{ opt }}"></option>
+        {% endfor %}
+      </datalist>
+      <datalist id="ba-status-list">
+        {% for opt in ba.status_options %}
+        <option value="{{ opt }}"></option>
+        {% endfor %}
+      </datalist>
+
+      <form hx-post="/workspace/requests-releases/ba-deployment"
+            hx-target="#ba-live-region"
+            hx-swap="outerHTML"
+            hx-indicator="#ba-save-spin"
+            hx-disabled-elt="find button[type='submit']"
+            @htmx:after-request="if($event.detail.successful){ drawerOpen = false; }"
+            class="flex flex-col gap-gutter-md">
+        <input type="hidden" name="row_number" :value="form.row_number">
+        <input type="hidden" name="item_id" :value="form.item_id">
+        <input type="hidden" name="active_year" :value="year">
+        <input type="hidden" name="active_sistem" :value="sistem">
+        <input type="hidden" name="active_pic" :value="pic">
+        <input type="hidden" name="active_status" :value="status">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="ba-prod-date" class="block font-label text-label-md text-on-surface mb-1">Prod Date</label>
+            <input id="ba-prod-date"
+                   :type="(!form.prod_date || /^\d{4}-\d{2}-\d{2}/.test(form.prod_date)) ? 'date' : 'text'"
+                   name="prod_date"
+                   x-model="form.prod_date"
+                   placeholder="YYYY-MM-DD"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="ba-cr-no" class="block font-label text-label-md text-on-surface mb-1">CR/IR/MR No.</label>
+            <input id="ba-cr-no" type="text" name="cr_ir_mr_no" x-model="form.cr_ir_mr_no"
+                   placeholder="Nomor referensi"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-mono text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="ba-sistem" class="block font-label text-label-md text-on-surface mb-1">Sistem</label>
+            <input id="ba-sistem" type="text" list="ba-sistem-list" name="sistem" x-model="form.sistem"
+                   placeholder="Pilih atau ketik nama sistem..."
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="ba-pic" class="block font-label text-label-md text-on-surface mb-1">PIC</label>
+            <input id="ba-pic" type="text" list="ba-pic-list" name="pic" x-model="form.pic"
+                   placeholder="Pilih atau ketik PIC..."
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div>
+          <label for="ba-description" class="block font-label text-label-md text-on-surface mb-1">Description</label>
+          <textarea id="ba-description" name="description" rows="4" x-model="form.description"
+                    placeholder="Deskripsi implementasi / deployment..."
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+        </div>
+
+        <div>
+          <label for="ba-status" class="block font-label text-label-md text-on-surface mb-1">Status BA &amp; Note PVCS</label>
+          <input id="ba-status" type="text" list="ba-status-list" name="status" x-model="form.status"
+                 placeholder="Note promote pvcs ada, BA Deployment ada"
+                 class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+        </div>
+
+        <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+          <button type="button" @click="drawerOpen = false"
+                  class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal">Batal</button>
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md shadow-sm disabled:opacity-60">
+            <span x-text="drawerMode === 'edit' ? 'Simpan Perubahan' : 'Simpan ke Sheet'">Simpan ke Sheet</span>
+            <span id="ba-save-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Konfirmasi Hapus Modal -->
+  <div x-show="deleteOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md"
+       role="dialog"
+       aria-modal="true">
+    <div @click="deleteOpen = false" class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full max-w-md bg-surface rounded-xl border border-border shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+      <div>
+        <span class="font-label text-label-sm uppercase text-danger">Konfirmasi Hapus</span>
+        <h3 class="font-title text-title-md text-on-surface mt-1">Hapus baris BA Deployment ini?</h3>
+        <p class="font-body text-label-md text-slate mt-1"
+           x-text="deleteTarget ? ((deleteTarget.prod_date || '') + ' · ' + (deleteTarget.sistem || '') + ' · ' + (deleteTarget.cr_ir_mr_no || '')) : ''"></p>
+      </div>
+      <form hx-post="/workspace/requests-releases/ba-deployment/delete"
+            hx-target="#ba-live-region"
+            hx-swap="outerHTML"
+            @htmx:after-request="if($event.detail.successful){ deleteOpen = false; }"
+            class="flex items-center justify-end gap-gutter-sm">
+        <input type="hidden" name="row_number" :value="deleteTarget ? (deleteTarget.rowNumber || 0) : 0">
+        <input type="hidden" name="item_id" :value="deleteTarget ? (deleteTarget.id || '') : ''">
+        <input type="hidden" name="active_year" :value="year">
+        <input type="hidden" name="active_sistem" :value="sistem">
+        <input type="hidden" name="active_pic" :value="pic">
+        <input type="hidden" name="active_status" :value="status">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+        <button type="button" @click="deleteOpen = false"
+                class="px-4 py-1.5 rounded-full border border-border bg-canvas font-label text-label-md text-charcoal">Batal</button>
+        <button type="submit"
+                class="px-4 py-1.5 rounded-full bg-danger hover:bg-danger/90 text-on-ink font-label text-label-md">Hapus Baris</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Dark Pill Toast Notification -->
+  <div x-show="toastOpen"
+       x-cloak
+       x-transition.opacity.duration.200ms
+       class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-2.5 rounded-full bg-ink text-on-ink shadow-xl flex items-center gap-gutter-sm font-label text-label-md"
+       role="status"
+       aria-live="polite">
+    <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">check_circle</span>
+    <span x-text="toastMsg"></span>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,582 @@
+{% extends "base.html" %}
+
+{% block title %}Referensi SR MR — Workspace DCP Portal{% endblock %}
+
+{% block content %}
+<script id="ref-sr-init" type="application/json">{{ {
+  "jenis": ref_data.filters.jenis,
+  "status_dok": ref_data.filters.status_dok,
+  "status_sr": ref_data.filters.status_sr,
+  "q": ref_data.filters.q,
+  "page": ref_data.page,
+  "jenis_options": ref_data.jenis_options,
+  "pic_options": ref_data.pic_options,
+  "status_dok_options": ref_data.status_dok_options,
+  "status_sr_options": ref_data.status_sr_options
+} | tojson }}</script>
+
+<div id="workspace-referensi-sr"
+     x-data="{
+       drawerOpen: false,
+       drawerMode: 'create',
+       detailOpen: false,
+       detailRow: null,
+       deleteOpen: false,
+       deleteTarget: null,
+       isLoading: false,
+       jenis: 'Semua',
+       status_dok: 'Semua',
+       status_sr: 'Semua',
+       q: '',
+       page: 1,
+       jenisOptions: [],
+       picOptions: [],
+       statusDokOptions: [],
+       statusSrOptions: [],
+       form: {
+         row_number: 0,
+         item_id: '',
+         tanggal_sr: '',
+         link_dok: '',
+         link_url: '',
+         nama_aktifitas: '',
+         corp: '',
+         jenis_sr: 'Deployment',
+         dok_assesment_awal: '',
+         pic: '',
+         status_dok: 'In Progress',
+         ket_dok: '',
+         status_sr: 'Not Yet',
+         ket_sr: ''
+       },
+       toastOpen: false,
+       toastMsg: '',
+       toastTimer: null,
+       init() {
+         try {
+           const cfg = JSON.parse(document.getElementById('ref-sr-init').textContent);
+           this.jenis = cfg.jenis || 'Semua';
+           this.status_dok = cfg.status_dok || 'Semua';
+           this.status_sr = cfg.status_sr || 'Semua';
+           this.q = cfg.q || '';
+           this.page = Number(cfg.page || 1);
+           this.jenisOptions = cfg.jenis_options || [];
+           this.picOptions = cfg.pic_options || [];
+           this.statusDokOptions = cfg.status_dok_options || [];
+           this.statusSrOptions = cfg.status_sr_options || [];
+         } catch (e) {}
+       },
+       syncMeta() {
+         try {
+           const el = document.getElementById('ref-sr-meta-payload');
+           if (!el) return;
+           const meta = JSON.parse(el.textContent);
+           if (Array.isArray(meta.jenis_options)) this.jenisOptions = meta.jenis_options;
+           if (Array.isArray(meta.pic_options)) this.picOptions = meta.pic_options;
+           if (Array.isArray(meta.status_dok_options)) this.statusDokOptions = meta.status_dok_options;
+           if (Array.isArray(meta.status_sr_options)) this.statusSrOptions = meta.status_sr_options;
+           if (meta.page) this.page = Number(meta.page);
+         } catch (e) {}
+       },
+       hasActiveFilters() {
+         return this.jenis !== 'Semua' || this.status_dok !== 'Semua' || this.status_sr !== 'Semua' || (this.q && this.q.trim() !== '');
+       },
+       refreshRef(resetPage = true) {
+         if (resetPage) this.page = 1;
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('GET', '/workspace/partials/referensi-sr', {
+             target: '#ref-sr-live-region',
+             swap: 'outerHTML',
+             values: {
+               jenis: this.jenis,
+               status_dok: this.status_dok,
+               status_sr: this.status_sr,
+               q: this.q,
+               page: this.page
+             }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+           this.syncMeta();
+         });
+       },
+       resetFilters() {
+         this.jenis = 'Semua';
+         this.status_dok = 'Semua';
+         this.status_sr = 'Semua';
+         this.q = '';
+         this.refreshRef(true);
+       },
+       goToPage(p) {
+         this.page = Number(p || 1);
+         this.refreshRef(false);
+       },
+       exportHref() {
+         const params = new URLSearchParams({
+           jenis: this.jenis,
+           status_dok: this.status_dok,
+           status_sr: this.status_sr,
+           q: this.q
+         });
+         return '/workspace/requests-releases/referensi-sr/export.xlsx?' + params.toString();
+       },
+       todayIso() {
+         const now = new Date();
+         const mm = String(now.getMonth() + 1).padStart(2, '0');
+         const dd = String(now.getDate()).padStart(2, '0');
+         return `${now.getFullYear()}-${mm}-${dd}`;
+       },
+       openDetail(row) {
+         if (!row) return;
+         this.detailRow = row;
+         this.detailOpen = true;
+       },
+       openCreate() {
+         this.drawerMode = 'create';
+         this.form = {
+           row_number: 0,
+           item_id: '',
+           tanggal_sr: this.todayIso(),
+           link_dok: '',
+           link_url: '',
+           nama_aktifitas: '',
+           corp: '',
+           jenis_sr: this.jenisOptions[0] || 'Deployment',
+           dok_assesment_awal: '',
+           pic: '',
+           status_dok: 'In Progress',
+           ket_dok: '',
+           status_sr: 'Not Yet',
+           ket_sr: ''
+         };
+         this.drawerOpen = true;
+       },
+       openEdit(row) {
+         if (!row) return;
+         this.detailOpen = false;
+         this.drawerMode = 'edit';
+         this.form = {
+           row_number: Number(row.rowNumber || 0),
+           item_id: row.id || '',
+           tanggal_sr: row.tanggal_sr || '',
+           link_dok: row.link_dok || '',
+           link_url: row.link_url || '',
+           nama_aktifitas: row.nama_aktifitas || '',
+           corp: row.corp && row.corp !== '-' ? row.corp : '',
+           jenis_sr: row.jenis_sr || (this.jenisOptions[0] || 'Deployment'),
+           dok_assesment_awal: row.dok_assesment_awal || '',
+           pic: row.pic && row.pic !== '?' ? row.pic : '',
+           status_dok: row.status_dok || 'In Progress',
+           ket_dok: row.ket_dok || '',
+           status_sr: row.status_sr || 'Not Yet',
+           ket_sr: row.ket_sr || ''
+         };
+         this.drawerOpen = true;
+       },
+       promptDelete(row) {
+         if (!row) return;
+         this.deleteTarget = row;
+         this.deleteOpen = true;
+       },
+       showToast(msg) {
+         this.toastMsg = msg || 'Perubahan Referensi SR MR tersimpan';
+         this.toastOpen = true;
+         if (this.toastTimer) clearTimeout(this.toastTimer);
+         this.toastTimer = setTimeout(() => { this.toastOpen = false; }, 3200);
+       }
+     }"
+     @htmx:before-request.window="if ($event.detail.elt && $event.detail.elt.closest('#workspace-referensi-sr')) { isLoading = true; }"
+     @htmx:after-request.window="isLoading = false"
+     @htmx:response-error.window="isLoading = false; showToast('Gagal memproses permintaan ke server')"
+     @workspace-toast.window="showToast($event.detail && $event.detail.message ? $event.detail.message : 'Berhasil diperbarui')"
+     @keydown.window.escape="drawerOpen = false; detailOpen = false; deleteOpen = false"
+     class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-section flex flex-col gap-gutter-lg">
+
+  <!-- 1. Clean Page Header + Compact Right Toolbar (Tanpa KPI Section Atas) -->
+<header class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+    <div>
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-1 tabular-nums">
+        Requests &amp; Releases · {{ ref_data.today_label }}
+      </span>
+      <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface">
+        Referensi SR MR
+      </h1>
+    </div>
+
+    <div role="group" aria-label="Aksi halaman" class="{{ workspace_toolbar }}">
+      <a :href="exportHref()"
+         href="/workspace/requests-releases/referensi-sr/export.xlsx"
+         hx-boost="false"
+         title="Download Excel"
+         class="{{ workspace_toolbar_export }}">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
+        <span>Excel</span>
+      </a>
+
+      {% if can_edit %}
+      <button type="button"
+              @click="openCreate()"
+              class="{{ workspace_toolbar_primary }}">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+        <span>Tambah Referensi</span>
+      </button>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- 2. Clean 1-Row Filter Bar (Sama persis dengan List Meeting & Tickets & SLA) -->
+  <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+    <div class="relative w-full sm:w-72">
+      <span class="material-symbols-outlined text-label-lg text-slate absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+      <input type="search"
+             x-model="q"
+             @input.debounce.300ms="refreshRef(true)"
+             @keydown.enter.prevent="refreshRef(true)"
+             placeholder="Cari aktifitas, dok, corp, PIC..."
+             class="w-full pl-9 pr-4 py-1.5 rounded-full border border-border bg-surface focus:border-primary focus:ring-primary/20 font-body text-label-md text-on-surface placeholder:text-slate">
+    </div>
+
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <select x-model="jenis"
+              @change="refreshRef(true)"
+              aria-label="Filter Jenis SR"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer">
+        {% for opt in ref_data.jenis_filters %}
+        <option value="{{ opt }}">{{ 'Semua Jenis SR' if opt == 'Semua' else opt }}</option>
+        {% endfor %}
+      </select>
+
+      <select x-model="status_dok"
+              @change="refreshRef(true)"
+              aria-label="Filter Status Dokumen"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer">
+        {% for opt in ref_data.status_dok_filters %}
+        <option value="{{ opt }}">{{ 'Semua Status Dok' if opt == 'Semua' else 'Dok: ' ~ opt }}</option>
+        {% endfor %}
+      </select>
+
+      <select x-model="status_sr"
+              @change="refreshRef(true)"
+              aria-label="Filter Status SR"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer">
+        {% for opt in ref_data.status_sr_filters %}
+        <option value="{{ opt }}">{{ 'Semua Status SR' if opt == 'Semua' else 'SR: ' ~ opt }}</option>
+        {% endfor %}
+      </select>
+
+      <button type="button"
+              x-show="hasActiveFilters()"
+              x-cloak
+              @click="resetFilters()"
+              class="font-label text-label-md text-primary-hover hover:text-ink shrink-0 transition-colors">
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. HTMX Swappable Content + Frosted Loading Overlay -->
+  <div class="relative">
+    <div x-show="isLoading"
+         x-cloak
+         x-transition.opacity.duration.150ms
+         class="absolute inset-0 z-20 rounded-xl bg-canvas/70 backdrop-blur-[1px] flex items-start justify-center pt-14"
+         role="status"
+         aria-live="polite">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border shadow-md font-label text-label-md text-on-surface">
+        <span class="material-symbols-outlined text-label-lg text-primary animate-spin" aria-hidden="true">progress_activity</span>
+        <span>Menarik data Google Sheets...</span>
+      </div>
+    </div>
+    {% include "partials/workspace_referensi_sr_content.html" %}
+  </div>
+
+  <!-- Detail Inspector Slide-Over Drawer -->
+  <div x-show="detailOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="ref-detail-title">
+    <div @click="detailOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div x-show="detailOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-2xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-mono text-xs text-primary-hover tabular-nums"
+                x-text="detailRow ? ((detailRow.tanggal_sr || '-') + (detailRow.corp ? ' · ' + detailRow.corp : '')) : ''"></span>
+          <h2 id="ref-detail-title" class="font-title text-title-md text-on-surface mt-0.5"
+              x-text="detailRow ? (detailRow.nama_aktifitas || 'Detail Referensi SR MR') : ''"></h2>
+        </div>
+        <button type="button" @click="detailOpen = false" aria-label="Tutup detail"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal shrink-0">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <template x-if="detailRow">
+        <div class="flex flex-col gap-gutter-md">
+          <div class="grid grid-cols-2 gap-gutter-sm rounded-xl bg-canvas border border-border p-3 text-xs">
+            <div><span class="font-label text-slate uppercase block">Tanggal SR</span><span class="font-mono text-on-surface" x-text="detailRow.tanggal_sr || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">Corp</span><span class="font-medium text-on-surface" x-text="detailRow.corp || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">Jenis SR</span><span class="font-semibold text-on-surface" x-text="detailRow.jenis_sr || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">PIC</span><span class="font-semibold text-on-surface" x-text="detailRow.pic || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">Status Dok</span><span class="font-semibold text-on-surface" x-text="detailRow.status_dok || '-'"></span></div>
+            <div><span class="font-label text-slate uppercase block">Status SR</span><span class="font-semibold text-on-surface" x-text="detailRow.status_sr || '-'"></span></div>
+          </div>
+
+          <div class="rounded-xl bg-canvas border border-border p-4 text-xs space-y-1.5">
+            <span class="font-label text-slate uppercase block">Link Dokumen</span>
+            <p class="font-body text-on-surface whitespace-pre-line break-words" x-text="detailRow.link_dok || '-'"></p>
+            <template x-if="detailRow.link_url">
+              <a :href="detailRow.link_url"
+                 target="_blank"
+                 rel="noopener noreferrer"
+                 class="inline-flex items-center gap-1.5 mt-1 text-primary-hover hover:underline font-label font-semibold">
+                <span>Buka Tautan SharePoint</span>
+                <span class="material-symbols-outlined text-label-md" aria-hidden="true">open_in_new</span>
+              </a>
+            </template>
+          </div>
+
+          <div class="rounded-xl bg-canvas border border-border p-4 text-xs space-y-3">
+            <div>
+              <span class="font-label text-slate uppercase block mb-0.5">Dok Assesment Awal</span>
+              <p class="font-body text-on-surface whitespace-pre-line" x-text="detailRow.dok_assesment_awal || '-'"></p>
+            </div>
+            <div>
+              <span class="font-label text-slate uppercase block mb-0.5">Keterangan Dokumen</span>
+              <p class="font-body text-on-surface whitespace-pre-line" x-text="detailRow.ket_dok || '-'"></p>
+            </div>
+            <div>
+              <span class="font-label text-slate uppercase block mb-0.5">Keterangan SR</span>
+              <p class="font-body text-on-surface whitespace-pre-line" x-text="detailRow.ket_sr || '-'"></p>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      {% if can_edit %}
+      <div class="flex items-center justify-end gap-gutter-sm pt-2 border-t border-border">
+        <button type="button" @click="openEdit(detailRow)"
+                class="inline-flex items-center gap-1.5 rounded-full bg-primary hover:bg-primary-hover text-on-ink px-4 py-1.5 font-label text-label-md">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+          <span>Edit Baris Ini</span>
+        </button>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if can_edit %}
+  <!-- Slide-Over Drawer: Tambah / Edit Referensi SR MR -->
+  <div x-show="drawerOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="ref-drawer-title">
+    <div @click="drawerOpen = false" x-transition.opacity class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+
+    <div x-show="drawerOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-2xl max-h-[92vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover">Sheet List referensi SR MR</span>
+          <h2 id="ref-drawer-title" class="font-title text-title-lg text-on-surface"
+              x-text="drawerMode === 'edit' ? 'Perbarui Referensi SR MR' : 'Tambah Referensi SR MR'"></h2>
+        </div>
+        <button type="button" @click="drawerOpen = false" aria-label="Tutup form"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <form hx-post="/workspace/requests-releases/referensi-sr"
+            hx-target="#ref-sr-live-region"
+            hx-swap="outerHTML"
+            hx-indicator="#ref-save-spin"
+            hx-disabled-elt="find button[type='submit']"
+            @htmx:after-request="if($event.detail.successful){ drawerOpen = false; }"
+            class="flex flex-col gap-gutter-md">
+        <input type="hidden" name="row_number" :value="form.row_number">
+        <input type="hidden" name="item_id" :value="form.item_id">
+        <input type="hidden" name="active_jenis" :value="jenis">
+        <input type="hidden" name="active_status_dok" :value="status_dok">
+        <input type="hidden" name="active_status_sr" :value="status_sr">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="ref-tanggal" class="block font-label text-label-md text-on-surface mb-1">Tanggal SR</label>
+            <input id="ref-tanggal"
+                   :type="(!form.tanggal_sr || /^\d{4}-\d{2}-\d{2}/.test(form.tanggal_sr)) ? 'date' : 'text'"
+                   name="tanggal_sr"
+                   x-model="form.tanggal_sr"
+                   placeholder="YYYY-MM-DD / 12-Okt-2026"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="ref-corp" class="block font-label text-label-md text-on-surface mb-1">Corp / Entitas</label>
+            <input id="ref-corp" type="text" name="corp" x-model="form.corp" placeholder="Nama perusahaan / unit"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div>
+          <label for="ref-nama" class="block font-label text-label-md text-on-surface mb-1">Nama Aktifitas</label>
+          <textarea id="ref-nama" name="nama_aktifitas" rows="3" x-model="form.nama_aktifitas"
+                    placeholder="Contoh: Permohonan Penarikan BPN atas Transaksi di BNIdirect Cash"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="ref-link-dok" class="block font-label text-label-md text-on-surface mb-1">Link Dok (Label Dokumen)</label>
+            <input id="ref-link-dok" type="text" name="link_dok" x-model="form.link_dok" placeholder="Nama file / nomor dokumen SR"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+          <div>
+            <label for="ref-link-url" class="block font-label text-label-md text-on-surface mb-1">URL Dokumen (SharePoint / HTTP)</label>
+            <input id="ref-link-url" type="url" name="link_url" x-model="form.link_url" placeholder="URL dokumen"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="ref-jenis" class="block font-label text-label-md text-on-surface mb-1">Jenis SR</label>
+            <select id="ref-jenis" name="jenis_sr" x-model="form.jenis_sr"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+              {% for opt in ref_data.jenis_options %}
+              <option value="{{ opt }}">{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="ref-pic" class="block font-label text-label-md text-on-surface mb-1">PIC</label>
+            <select id="ref-pic" name="pic" x-model="form.pic"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+              <option value="">-- Pilih PIC --</option>
+              {% for opt in ref_data.pic_options %}
+              <option value="{{ opt }}">{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="ref-assesment" class="block font-label text-label-md text-on-surface mb-1">Dok Assesment Awal</label>
+          <input id="ref-assesment" type="text" name="dok_assesment_awal" x-model="form.dok_assesment_awal"
+                 placeholder="Catatan atau status assesment awal"
+                 class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="ref-status-dok" class="block font-label text-label-md text-on-surface mb-1">Status Dok</label>
+            <select id="ref-status-dok" name="status_dok" x-model="form.status_dok"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+              {% for opt in ref_data.status_dok_options %}
+              <option value="{{ opt }}">{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="ref-status-sr" class="block font-label text-label-md text-on-surface mb-1">Status SR</label>
+            <select id="ref-status-sr" name="status_sr" x-model="form.status_sr"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface">
+              {% for opt in ref_data.status_sr_options %}
+              <option value="{{ opt }}">{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="ref-ket-dok" class="block font-label text-label-md text-on-surface mb-1">Keterangan Dok</label>
+          <textarea id="ref-ket-dok" name="ket_dok" rows="2" x-model="form.ket_dok"
+                    placeholder="Keterangan kelengkapan dokumen"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+        </div>
+
+        <div>
+          <label for="ref-ket-sr" class="block font-label text-label-md text-on-surface mb-1">Keterangan SR</label>
+          <textarea id="ref-ket-sr" name="ket_sr" rows="2" x-model="form.ket_sr"
+                    placeholder="Progress atau tindak lanjut SR"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+          <button type="button" @click="drawerOpen = false"
+                  class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal">Batal</button>
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md shadow-sm disabled:opacity-60">
+            <span x-text="drawerMode === 'edit' ? 'Simpan Perubahan' : 'Simpan ke Sheet'">Simpan ke Sheet</span>
+            <span id="ref-save-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Konfirmasi Hapus Modal -->
+  <div x-show="deleteOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md"
+       role="dialog"
+       aria-modal="true">
+    <div @click="deleteOpen = false" class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full max-w-md bg-surface rounded-xl border border-border shadow-2xl p-gutter-lg flex flex-col gap-gutter-md">
+      <div>
+        <span class="font-label text-label-sm uppercase text-danger">Konfirmasi Hapus</span>
+        <h3 class="font-title text-title-md text-on-surface mt-1">Hapus baris Referensi SR MR ini?</h3>
+        <p class="font-body text-label-md text-slate mt-1"
+           x-text="deleteTarget ? ((deleteTarget.tanggal_sr || '') + ' · ' + (deleteTarget.nama_aktifitas || deleteTarget.link_dok || '-')) : ''"></p>
+      </div>
+      <form hx-post="/workspace/requests-releases/referensi-sr/delete"
+            hx-target="#ref-sr-live-region"
+            hx-swap="outerHTML"
+            @htmx:after-request="if($event.detail.successful){ deleteOpen = false; }"
+            class="flex items-center justify-end gap-gutter-sm">
+        <input type="hidden" name="row_number" :value="deleteTarget ? (deleteTarget.rowNumber || 0) : 0">
+        <input type="hidden" name="item_id" :value="deleteTarget ? (deleteTarget.id || '') : ''">
+        <input type="hidden" name="active_jenis" :value="jenis">
+        <input type="hidden" name="active_status_dok" :value="status_dok">
+        <input type="hidden" name="active_status_sr" :value="status_sr">
+        <input type="hidden" name="active_q" :value="q">
+        <input type="hidden" name="active_page" :value="page">
+        <button type="button" @click="deleteOpen = false"
+                class="px-4 py-1.5 rounded-full border border-border bg-canvas font-label text-label-md text-charcoal">Batal</button>
+        <button type="submit"
+                class="px-4 py-1.5 rounded-full bg-danger hover:bg-danger/90 text-on-ink font-label text-label-md">Hapus Baris</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Dark Pill Toast Notification -->
+  <div x-show="toastOpen"
+       x-cloak
+       x-transition.opacity.duration.200ms
+       class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-2.5 rounded-full bg-ink text-on-ink shadow-xl flex items-center gap-gutter-sm font-label text-label-md"
+       role="status"
+       aria-live="polite">
+    <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">check_circle</span>
+    <span x-text="toastMsg"></span>
+  </div>
+</div>
+{% endblock %}

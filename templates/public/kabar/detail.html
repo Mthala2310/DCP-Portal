@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% block title %}{{ article.title }} — Kabar DCP Portal{% endblock %}
+
+{% block content %}
+<div id="kabar-detail-{{ article.slug }}">
+
+  <!-- 1. Breadcrumb -->
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-gutter-md">
+    <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+      <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-slate">
+        <a href="/" class="hover:text-primary-hover transition-colors duration-micro-interaction">Beranda</a>
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+        <a href="/kabar" class="hover:text-primary-hover transition-colors duration-micro-interaction">Kabar &amp; Edukasi</a>
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+        <span class="text-on-surface font-semibold line-clamp-1" aria-current="page">{{ article.title }}</span>
+      </nav>
+
+      <a href="/kabar"
+         class="inline-flex items-center gap-gutter-xs font-label text-label-md text-charcoal hover:text-primary-hover transition-colors duration-micro-interaction">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_back</span>
+        <span>Kembali ke Daftar Kabar</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- 2. Clean Reading View (max-w-3xl, minimal containers) -->
+  <article class="max-w-3xl mx-auto px-gutter-md md:px-gutter-lg pb-section">
+    <header class="flex flex-col gap-gutter-md mb-gutter-xl" data-aos="fade-up">
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <span class="font-label text-label-sm uppercase text-primary-hover">
+          {{ article.category }}
+        </span>
+        {% if article.app_name and article.app_href %}
+        <span class="text-border" aria-hidden="true">·</span>
+        <a href="{{ article.app_href }}"
+           class="font-label text-label-sm uppercase text-charcoal hover:text-primary-hover transition-colors duration-micro-interaction">
+          {{ article.app_name }}
+        </a>
+        {% endif %}
+      </div>
+
+      <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface text-balance">
+        {{ article.title }}
+      </h1>
+
+      <div class="flex flex-wrap items-center gap-x-gutter-lg gap-y-gutter-xs text-slate font-label text-label-md pb-gutter-md border-b border-border">
+        <span class="inline-flex items-center gap-gutter-xs">
+          <span class="material-symbols-outlined text-title-md text-primary-hover" aria-hidden="true">person</span>
+          <span>{{ article.author }}</span>
+        </span>
+        <span class="inline-flex items-center gap-gutter-xs tabular-nums">
+          <span class="material-symbols-outlined text-title-md text-primary-hover" aria-hidden="true">calendar_today</span>
+          <span>{{ article.date }}</span>
+        </span>
+        <span class="inline-flex items-center gap-gutter-xs tabular-nums">
+          <span class="material-symbols-outlined text-title-md text-primary-hover" aria-hidden="true">schedule</span>
+          <span>{{ article.read_time }}</span>
+        </span>
+      </div>
+    </header>
+
+    {% if article.window_wib %}
+    <div class="mb-gutter-lg border-l-2 border-primary pl-gutter-md py-gutter-xs flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md"
+         data-aos="fade-up">
+      <div>
+        <p class="font-label text-label-sm uppercase text-primary-hover">Jendela Pemeliharaan WIB</p>
+        <p class="font-title text-title-md text-on-surface tabular-nums">{{ article.window_wib }}</p>
+      </div>
+      <a href="/jadwal-pemeliharaan"
+         class="inline-flex items-center gap-gutter-xs font-label text-label-md text-primary-hover hover:text-ink transition-colors duration-micro-interaction shrink-0 self-start sm:self-center">
+        <span>Agenda Lengkap</span>
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+    {% endif %}
+
+    <!-- 16:9 Cover Image -->
+    <figure class="mb-gutter-xl" data-aos="fade-up">
+      <div class="aspect-[16/9] rounded-xl overflow-hidden border border-border/60 bg-surface-subtle">
+        <img src="{{ article.image }}"
+             alt="{{ article.image_alt }}"
+             class="w-full h-full object-cover">
+      </div>
+      <figcaption class="mt-gutter-xs font-body text-label-md text-slate">
+        {{ article.image_alt }} · Dept. IT DCP — Divisi IT Application Services
+      </figcaption>
+    </figure>
+
+    <!-- Spacious Body Text -->
+    <div class="flex flex-col gap-gutter-lg font-body text-body-lg text-on-surface-muted text-pretty mb-gutter-xl" data-aos="fade-up">
+      {% for para in article.paragraphs %}
+      <p class="leading-relaxed">{{ para }}</p>
+      {% endfor %}
+    </div>
+
+    {% if article.key_points %}
+    <!-- Key Points directly on background with top/bottom hairline -->
+    <div class="border-y border-border py-gutter-lg md:py-gutter-xl mb-gutter-xl" data-aos="fade-up">
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">Poin Penting</span>
+      <h2 class="font-headline text-headline-md text-on-surface mb-gutter-md">
+        {{ article.key_points_title or 'Ringkasan Artikel' }}
+      </h2>
+      <ul class="flex flex-col gap-gutter-sm">
+        {% for pt in article.key_points %}
+        <li class="flex items-start gap-gutter-sm font-body text-body-md text-on-surface">
+          <span class="material-symbols-outlined text-title-md text-primary-hover shrink-0 mt-0.5" aria-hidden="true">check_circle</span>
+          <span>{{ pt }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <!-- Bottom Contextual Bar -->
+    <div class="bg-ink text-on-ink rounded-xl p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md" data-aos="fade-up">
+      <div>
+        <p class="font-label text-label-sm uppercase text-primary block mb-gutter-xs">Layanan Terkait</p>
+        <p class="font-title text-title-md text-on-ink">
+          Butuh informasi status terkini atau jalur dukungan layanan?
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-gutter-sm shrink-0">
+        {% if article.app_href %}
+        <a href="{{ article.app_href }}"
+           class="inline-flex items-center gap-gutter-xs rounded-full bg-primary hover:bg-primary-hover text-on-ink px-gutter-lg py-gutter-sm font-label text-label-md transition-colors duration-micro-interaction active:scale-95">
+          <span>Buka {{ article.app_name }}</span>
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
+        </a>
+        {% endif %}
+        <a href="/status-layanan"
+           class="inline-flex items-center gap-gutter-xs rounded-full bg-charcoal hover:bg-surface hover:text-on-surface text-on-ink px-gutter-lg py-gutter-sm font-label text-label-md transition-colors duration-micro-interaction">
+          <span>Status Layanan</span>
+        </a>
+      </div>
+    </div>
+  </article>
+
+  <!-- 3. 3-Card Artikel Terkait Strip -->
+  {% if related_articles %}
+  <section class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pb-section border-t border-border pt-section" data-aos="fade-up">
+    <div class="flex flex-wrap items-end justify-between gap-gutter-md mb-gutter-xl">
+      <div>
+        <span class="font-label text-label-sm uppercase text-primary-hover block mb-gutter-xs">Bacaan Lainnya</span>
+        <h2 class="font-headline text-headline-md text-on-surface">Artikel Terkait</h2>
+      </div>
+      <a href="/kabar"
+         class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+        <span>Semua Kabar &amp; Edukasi</span>
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+      </a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+      {% for rel in related_articles %}
+      <article class="group h-full flex flex-col justify-between gap-gutter-md pb-gutter-md border-b border-border">
+        <div class="flex flex-col gap-gutter-sm">
+          <a href="{{ rel.href }}" class="block aspect-[16/10] rounded-xl bg-surface-subtle overflow-hidden border border-border/60">
+            <img src="{{ rel.image }}"
+                 alt="{{ rel.image_alt }}"
+                 class="w-full h-full object-cover transition-transform duration-component-transition group-hover:scale-105"
+                 loading="lazy">
+          </a>
+          <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs">
+            <span class="font-label text-label-sm uppercase text-primary-hover">
+              {{ rel.badge }}
+            </span>
+            <span class="font-label text-label-md text-slate tabular-nums">{{ rel.date }}</span>
+          </div>
+          <h3 class="font-title text-title-md text-on-surface">
+            <a href="{{ rel.href }}" class="hover:text-primary-hover transition-colors duration-micro-interaction">
+              {{ rel.title }}
+            </a>
+          </h3>
+          <p class="font-body text-body-md text-on-surface-muted line-clamp-2">{{ rel.summary }}</p>
+        </div>
+        <a href="{{ rel.href }}"
+           class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+          <span>{{ rel.cta_label }}</span>
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+        </a>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+{% endblock %}

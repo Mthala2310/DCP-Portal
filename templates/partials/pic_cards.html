@@ -1,0 +1,64 @@
+<div id="pic-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
+  {% if pic_apps %}
+    {% for app in pic_apps %}
+    <article class="h-full bg-surface border border-border rounded-lg p-gutter-lg shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-micro-interaction flex flex-col justify-between gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-lg">
+        <div>
+          <h2 class="font-title text-title-lg text-on-surface mb-gutter-xs">{{ app.name }}</h2>
+          <p class="font-body text-body-md text-on-surface-muted line-clamp-2 min-h-[50px]">{{ app.short_label }}</p>
+        </div>
+
+        <div class="flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md min-w-0">
+            <div class="w-12 h-12 rounded-full bg-ink text-on-ink font-title text-label-lg flex items-center justify-center shrink-0">
+              {{ app.main_initials }}
+            </div>
+            <div class="min-w-0">
+              <p class="font-title text-title-md text-on-surface leading-tight truncate">{{ app.main_pic }}</p>
+              <p class="font-label text-label-sm text-primary-hover uppercase mt-0.5">PIC</p>
+            </div>
+          </div>
+          <span class="font-label text-label-md text-slate text-right shrink-0">{{ app.support_model }}</span>
+        </div>
+      </div>
+
+      <footer class="pt-gutter-md border-t border-border flex items-center justify-between gap-gutter-sm">
+        <button type="button"
+                data-pic="{{ {'name': app.name, 'category': app.directory_category, 'short_label': app.short_label, 'status': app.status, 'status_variant': app.status_variant, 'main_pic': app.main_pic, 'main_initials': app.main_initials, 'backup_pic': app.backup_pic, 'backup_initials': app.backup_initials, 'support_model': app.support_model, 'href': app.href}|tojson|forceescape }}"
+                @click="$dispatch('open-pic-contact', JSON.parse($el.dataset.pic))"
+                class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary-hover hover:text-ink transition-colors duration-micro-interaction">
+          <span>Hubungi PIC</span>
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">mail</span>
+        </button>
+        <a href="{{ app.href }}" class="font-label text-label-md text-charcoal hover:text-primary-hover transition-colors duration-micro-interaction">
+          Detail Aplikasi →
+        </a>
+      </footer>
+    </article>
+    {% endfor %}
+  {% else %}
+    <div class="md:col-span-2 lg:col-span-3 bg-surface border border-border rounded-lg p-gutter-xl text-center flex flex-col items-center gap-gutter-md shadow-sm">
+      <div class="w-12 h-12 rounded-full bg-primary-tint text-primary-hover flex items-center justify-center">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">search_off</span>
+      </div>
+      <div>
+        <h2 class="font-title text-title-md text-on-surface mb-gutter-xs">Tidak Ada PIC atau Aplikasi yang Cocok</h2>
+        <p class="font-body text-body-md text-slate max-w-md">
+          {% if query %}
+            Pencarian untuk "<span class="font-semibold text-on-surface">{{ query }}</span>"{% if selected_category and selected_category != 'Semua' %} pada kategori <span class="font-semibold text-on-surface">{{ selected_category }}</span>{% endif %} tidak ditemukan.
+          {% else %}
+            Belum ada aplikasi terdaftar untuk kategori <span class="font-semibold text-on-surface">{{ selected_category }}</span>.
+          {% endif %}
+        </p>
+      </div>
+      <button type="button"
+              hx-get="/partials/pic-directory?category=Semua"
+              hx-target="#pic-cards-container"
+              @click="$dispatch('reset-pic-filters')"
+              class="inline-flex items-center gap-gutter-xs rounded-full bg-ink hover:bg-charcoal text-on-ink px-gutter-lg py-gutter-sm font-label text-label-lg transition-colors duration-micro-interaction active:scale-95">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">restart_alt</span>
+        <span>Tampilkan Semua PIC</span>
+      </button>
+    </div>
+  {% endif %}
+</div>

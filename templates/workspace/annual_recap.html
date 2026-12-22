@@ -1,0 +1,325 @@
+{% extends "base.html" %}
+
+{% block title %}Annual Recap — Workspace DCP Portal{% endblock %}
+
+{% block content %}
+<script id="annual-recap-init" type="application/json">{{ {"year": recap.selected_year, "sheet": recap.selected_sheet, "status": recap.selected_status, "q": recap.query} | tojson }}</script>
+
+<div id="workspace-annual-recap"
+     x-data="{
+       drawerOpen: false,
+       isLoading: false,
+       saving: false,
+       year: 'Semua',
+       sheet: 'Semua',
+       status: 'Semua',
+       q: '',
+       toastOpen: false,
+       toastMsg: '',
+       toastTimer: null,
+       init() {
+         try {
+           const cfg = JSON.parse(document.getElementById('annual-recap-init').textContent);
+           this.year = cfg.year || 'Semua';
+           this.sheet = cfg.sheet || 'Semua';
+           this.status = cfg.status || 'Semua';
+           this.q = cfg.q || '';
+         } catch (e) {}
+       },
+       refreshRecap() {
+         this.isLoading = true;
+         Promise.resolve(
+           htmx.ajax('GET', '/workspace/partials/annual-recap', {
+             target: '#annual-recap-live-region',
+             swap: 'outerHTML',
+             values: { year: this.year, sheet: this.sheet, status: this.status, q: this.q }
+           })
+         ).finally(() => {
+           this.isLoading = false;
+         });
+       },
+       selectSheet(nextSheet) {
+         this.sheet = nextSheet;
+         this.refreshRecap();
+       },
+       resetFilters() {
+         this.year = 'Semua';
+         this.sheet = 'Semua';
+         this.status = 'Semua';
+         this.q = '';
+         this.refreshRecap();
+       }
+     }"
+     @workspace-toast.window="toastMsg = ($event.detail && $event.detail.message) ? $event.detail.message : 'Perubahan tersimpan'; toastOpen = true; clearTimeout(toastTimer); toastTimer = setTimeout(() => toastOpen = false, 3000)"
+     @keydown.window.escape="drawerOpen = false"
+     class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg pt-gutter-xl pb-section flex flex-col gap-gutter-lg">
+
+  <!-- 1. Clean Page Header + Compact Right Toolbar (Matching Overview) -->
+<header class="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-md pb-gutter-lg border-b border-border">
+    <div>
+      <span class="font-label text-label-sm uppercase text-primary-hover block mb-1 tabular-nums">
+        Daily Work · {{ recap.today_label }}
+      </span>
+      <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface">
+        Annual Recap
+      </h1>
+    </div>
+
+    <!-- Single Compact Right Toolbar: Year Dropdown + Export Excel + Tambah Data -->
+    <div role="group" aria-label="Aksi halaman" class="{{ workspace_toolbar_with_year }}">
+      <div class="relative inline-flex items-center">
+        <span class="material-symbols-outlined text-label-lg text-primary-hover absolute left-2.5 pointer-events-none" aria-hidden="true">calendar_month</span>
+        <select x-model="year"
+                @change="refreshRecap()"
+                aria-label="Filter Tahun Annual Recap"
+                class="{{ workspace_toolbar_select }}">
+          {% for y_opt in year_options %}
+          <option value="{{ y_opt }}" {% if y_opt == recap.selected_year %}selected{% endif %}>
+            {{ 'Semua Tahun' if y_opt == 'Semua' else 'Tahun ' ~ y_opt }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <a :href="'/workspace/daily-work/annual-recap/export.xlsx?year=' + encodeURIComponent(year) + '&sheet=' + encodeURIComponent(sheet) + '&status=' + encodeURIComponent(status) + '&q=' + encodeURIComponent(q)"
+         href="/workspace/daily-work/annual-recap/export.xlsx?year={{ recap.selected_year | urlencode }}&sheet={{ recap.selected_sheet | urlencode }}&status={{ recap.selected_status | urlencode }}&q={{ recap.query | urlencode }}"
+         hx-boost="false"
+         title="Download Excel"
+         class="{{ workspace_toolbar_export }} border-l border-border">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">download</span>
+        <span>Excel</span>
+      </a>
+
+      {% if can_edit %}
+      <button type="button"
+              @click="drawerOpen = true"
+              class="{{ workspace_toolbar_primary }} col-span-2">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+        <span>Tambah Data</span>
+      </button>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- 2. Minimal Sheet Tabs & Search Bar (No extra wrapper boxes) -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+    <nav class="flex flex-wrap items-center gap-1" role="tablist" aria-label="Sheet Annual Recap">
+      {% for s_opt in sheet_options %}
+      <button type="button"
+              role="tab"
+              data-sheet="{{ s_opt }}"
+              :aria-selected="sheet === $el.dataset.sheet"
+              @click="selectSheet($el.dataset.sheet)"
+              :class="sheet === $el.dataset.sheet ? 'bg-ink text-on-ink' : 'text-charcoal hover:bg-surface hover:text-on-surface'"
+              class="px-3.5 py-1.5 rounded-full font-label text-label-md transition-colors">
+        {{ s_opt }}
+      </button>
+      {% endfor %}
+    </nav>
+
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <select x-model="status"
+              @change="refreshRecap()"
+              aria-label="Filter Status Annual Recap"
+              class="rounded-full bg-surface border border-border hover:border-primary-hover pl-4 pr-9 py-1.5 font-label text-label-md text-on-surface focus:border-primary focus:ring-primary cursor-pointer">
+        {% for st_opt in recap.status_filter_options %}
+        <option value="{{ st_opt }}" {% if st_opt == recap.selected_status %}selected{% endif %}>
+          {{ 'Semua Status' if st_opt == 'Semua' else ('Kosong (-)' if st_opt == '-' else st_opt) }}
+        </option>
+        {% endfor %}
+      </select>
+
+      <div class="relative w-full sm:w-64">
+        <span class="material-symbols-outlined text-label-lg text-slate absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+        <input type="search"
+               x-model="q"
+               @input.debounce.300ms="refreshRecap()"
+               @keydown.enter.prevent="refreshRecap()"
+               placeholder="Cari No. CR/IR, sistem, aktifitas, diskripsi, UIC, keterangan..."
+               class="w-full pl-9 pr-4 py-1.5 rounded-full border border-border bg-surface focus:border-primary focus:ring-primary/20 font-body text-label-md text-on-surface placeholder:text-slate">
+      </div>
+      <button type="button"
+              x-show="year !== 'Semua' || sheet !== 'Semua' || status !== 'Semua' || q !== ''"
+              x-cloak
+              @click="resetFilters()"
+              class="font-label text-label-md text-primary-hover hover:text-ink shrink-0 transition-colors">
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. HTMX Swappable Content (4 Calm KPIs + Clean Data Table / Mobile Cards + Loading Overlay) -->
+  <div class="relative">
+    <div x-show="isLoading"
+         x-cloak
+         x-transition.opacity.duration.150ms
+         class="absolute inset-0 z-20 rounded-xl bg-canvas/70 backdrop-blur-[1px] flex items-start justify-center pt-14"
+         role="status"
+         aria-live="polite">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface border border-border shadow-md font-label text-label-md text-on-surface">
+        <span class="material-symbols-outlined text-label-lg text-primary animate-spin" aria-hidden="true">progress_activity</span>
+        <span>Menarik data Google Sheets...</span>
+      </div>
+    </div>
+    {% include "partials/workspace_annual_recap_content.html" %}
+  </div>
+
+  {% if can_edit %}
+  <!-- Slide-Over Drawer / Mobile Bottom Sheet (Bab 8) -->
+  <div x-show="drawerOpen"
+       x-cloak
+       class="fixed inset-0 z-50 flex justify-end items-end md:items-stretch"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="annual-recap-drawer-title">
+    <div @click="drawerOpen = false"
+         x-transition.opacity
+         class="fixed inset-0 bg-ink/50 backdrop-blur-sm"></div>
+
+    <div x-show="drawerOpen"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="translate-y-full md:translate-y-0 md:translate-x-full"
+         x-transition:enter-end="translate-y-0 md:translate-x-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="translate-y-0 md:translate-x-0"
+         x-transition:leave-end="translate-y-full md:translate-y-0 md:translate-x-full"
+         class="relative z-10 w-full md:max-w-lg max-h-[90vh] md:max-h-full overflow-y-auto bg-surface rounded-t-2xl md:rounded-t-none md:rounded-l-2xl shadow-2xl border-t md:border-t-0 md:border-l border-border p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between pb-gutter-sm border-b border-border">
+        <div>
+          <span class="font-label text-label-sm uppercase text-primary-hover">Annual Recap · Daily Work</span>
+          <h2 id="annual-recap-drawer-title" class="font-title text-title-lg text-on-surface">Tambah Data Annual Recap</h2>
+        </div>
+        <button type="button"
+                @click="drawerOpen = false"
+                aria-label="Tutup form"
+                class="w-9 h-9 rounded-full bg-surface-subtle hover:bg-border/70 flex items-center justify-center text-charcoal transition-colors">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <form hx-post="/workspace/daily-work/annual-recap"
+            hx-target="#annual-recap-live-region"
+            hx-swap="outerHTML"
+            hx-indicator="#ar-save-spin"
+            hx-disabled-elt="find button[type='submit']"
+            @htmx:after-request="if($event.detail.successful){ drawerOpen = false; ['no_cr_ir','nama_aktifitas','diskripsi','keterangan'].forEach((n) => { if ($el.elements[n]) $el.elements[n].value = ''; }); ['dt_xpora','dt_gbonline','dt_cxo','dt_edc','dt_dashboard_bg','dt_bau'].forEach((n) => { if ($el.elements[n]) $el.elements[n].value = '0'; }); }"
+            class="flex flex-col gap-gutter-md">
+        <input type="hidden" name="active_year" :value="year">
+        <input type="hidden" name="active_sheet" :value="sheet">
+        <input type="hidden" name="active_status" :value="status">
+        <input type="hidden" name="active_q" :value="q">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="ar-tanggal" class="block font-label text-label-md text-on-surface mb-1">Tanggal</label>
+            <input id="ar-tanggal" type="date" name="tanggal" value="{{ recap.today_iso }}" required
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          </div>
+          <div>
+            <label for="ar-sheet" class="block font-label text-label-md text-on-surface mb-1">Kategori Rekap</label>
+            <select id="ar-sheet" name="sheet_name" required
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+              {% for s_opt in sheet_options if s_opt != 'Semua' %}
+              <option value="{{ s_opt }}">{{ s_opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <div>
+            <label for="ar-sistem" class="block font-label text-label-md text-on-surface mb-1">Sistem</label>
+            <input id="ar-sistem" type="text" name="sistem" list="ar-sistem-list" required placeholder="BNIdirect Cash / BNI Xpora"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+            <datalist id="ar-sistem-list">
+              {% for sys_opt in system_options %}
+              <option value="{{ sys_opt }}"></option>
+              {% endfor %}
+            </datalist>
+          </div>
+          <div>
+            <label for="ar-cr" class="block font-label text-label-md text-on-surface mb-1">No. CR/IR</label>
+            <input id="ar-cr" type="text" name="no_cr_ir" required placeholder="Nomor referensi"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          </div>
+        </div>
+
+        <div>
+          <label for="ar-aktivitas" class="block font-label text-label-md text-on-surface mb-1">Nama Aktifitas</label>
+          <input id="ar-aktivitas" type="text" name="nama_aktifitas" required placeholder="Contoh: Promosi fitur approval transfer multi-currency"
+                 class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+        </div>
+
+        <div>
+          <label for="ar-diskripsi" class="block font-label text-label-md text-on-surface mb-1">Diskripsi</label>
+          <textarea id="ar-diskripsi" name="diskripsi" rows="2" placeholder="Detail singkat perubahan / deployment"
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+          <div>
+            <label for="ar-uic" class="block font-label text-label-md text-on-surface mb-1">UIC</label>
+            <input id="ar-uic" type="text" name="uic" value="{{ current_user.nama_lengkap or current_user.username }}" placeholder="PIC / UIC"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          </div>
+          <div>
+            <label for="ar-ket" class="block font-label text-label-md text-on-surface mb-1">Keterangan</label>
+            <input id="ar-ket" type="text" name="keterangan" placeholder="Catatan"
+                   class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+          </div>
+          <div>
+            <label for="ar-status" class="block font-label text-label-md text-on-surface mb-1">Status</label>
+            <select id="ar-status" name="status" required
+                    class="w-full rounded-lg border border-border bg-canvas px-3 py-2 font-body text-label-md text-on-surface focus:border-primary focus:ring-primary/20">
+              {% for st_opt in status_options %}
+              <option value="{{ st_opt }}">{{ st_opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <span class="block font-label text-label-md text-on-surface mb-1">Downtime (detik per sistem)</span>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="text-xs text-slate">Xpora <input type="number" min="0" value="0" name="dt_xpora" class="mt-0.5 w-full rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs text-on-surface tabular-nums"></label>
+            <label class="text-xs text-slate">GB Online <input type="number" min="0" value="0" name="dt_gbonline" class="mt-0.5 w-full rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs text-on-surface tabular-nums"></label>
+            <label class="text-xs text-slate">CXO <input type="number" min="0" value="0" name="dt_cxo" class="mt-0.5 w-full rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs text-on-surface tabular-nums"></label>
+            <label class="text-xs text-slate">EDC <input type="number" min="0" value="0" name="dt_edc" class="mt-0.5 w-full rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs text-on-surface tabular-nums"></label>
+            <label class="text-xs text-slate">Dash. BG <input type="number" min="0" value="0" name="dt_dashboard_bg" class="mt-0.5 w-full rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs text-on-surface tabular-nums"></label>
+            <label class="text-xs text-slate">BAU <input type="number" min="0" value="0" name="dt_bau" class="mt-0.5 w-full rounded-lg border border-border bg-canvas px-2.5 py-1.5 text-xs text-on-surface tabular-nums"></label>
+          </div>
+        </div>
+
+        <p class="font-body text-xs text-slate">
+          Disimpan ke sheet bulanan <em>Activity</em> agar rumus rekap tahunan di Google Sheets tetap terjaga.
+        </p>
+
+        <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm border-t border-border">
+          <button type="button"
+                  @click="drawerOpen = false"
+                  class="px-gutter-lg py-2 rounded-full border border-border bg-canvas hover:bg-surface-subtle font-label text-label-md text-charcoal transition-colors">
+            Batal
+          </button>
+          <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-gutter-lg py-2 rounded-full bg-primary hover:bg-primary-hover text-on-ink font-label text-label-md transition-colors shadow-sm disabled:opacity-60">
+            <span>Simpan Entri</span>
+            <span id="ar-save-spin" class="htmx-indicator material-symbols-outlined text-label-lg animate-spin" aria-hidden="true">progress_activity</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Dark Pill Toast Notification (Bab 8) -->
+  <div x-show="toastOpen"
+       x-cloak
+       x-transition.opacity.duration.200ms
+       class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-gutter-lg py-2.5 rounded-full bg-ink text-on-ink shadow-xl flex items-center gap-gutter-sm font-label text-label-md"
+       role="status"
+       aria-live="polite">
+    <span class="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">check_circle</span>
+    <span x-text="toastMsg"></span>
+  </div>
+</div>
+{% endblock %}

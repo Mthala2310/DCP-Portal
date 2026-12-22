@@ -1,0 +1,17 @@
+{% if results %}
+<div class="flex flex-col gap-gutter-xs">
+  {% for item in results %}
+  <a href="{{ item.href }}"
+     @click="searchOpen = false"
+     class="flex items-center justify-between gap-gutter-md p-3 rounded-lg hover:bg-primary-tint transition-colors duration-micro-interaction">
+    <div>
+      <p class="font-title text-label-lg text-on-surface">{{ item.title }}</p>
+      <p class="font-body text-label-md text-slate">{{ item.subtitle }}</p>
+    </div>
+    <span class="font-label text-label-sm uppercase px-2.5 py-1 rounded-full bg-surface-subtle text-primary-hover shrink-0">{{ item.type }}</span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<p class="font-body text-body-md text-slate py-4 text-center">Tidak ditemukan hasil yang cocok dengan pencarian Anda.</p>
+{% endif %}

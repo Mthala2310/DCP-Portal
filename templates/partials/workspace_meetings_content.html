@@ -1,0 +1,175 @@
+<div id="meetings-live-region" class="flex flex-col gap-gutter-lg">
+  {% if mt.data_unavailable %}
+  <div role="status" class="rounded-xl bg-warning/10 border border-warning/30 px-4 py-3 text-sm text-charcoal">
+    <strong>Data Google Sheets belum tersedia.</strong> Periksa koneksi, lalu muat ulang data melalui navbar.
+  </div>
+  {% endif %}
+  <script id="meetings-options-payload" type="application/json">{{ {
+    "pic": mt.pic_filter_options,
+    "page": mt.page
+  } | tojson }}</script>
+
+  {% if mt['items'] %}
+  <!-- Desktop Table View: 7 Kolom Persis Code.gs handleGetMeetings_ (+ Aksi untuk Admin/PIC) -->
+  <div class="hidden md:block bg-surface border border-border rounded-xl overflow-hidden shadow-sm">
+    <div class="px-4 py-2.5 bg-canvas/70 border-b border-border flex items-center justify-between text-xs text-slate">
+      <span>
+        {{ mt.selected_year_label }}{% if mt.selected_notulen != 'Semua' %} · {{ mt.selected_notulen }}{% endif %}{% if mt.selected_pic != 'Semua' %} · PIC: {{ mt.selected_pic }}{% endif %}
+      </span>
+      <span class="tabular-nums">
+        Menampilkan <strong class="font-semibold text-on-surface">{{ mt.page_offset + 1 }}–{{ mt.page_offset + (mt['items']|length) }}</strong> dari <strong class="font-semibold text-on-surface">{{ mt.total_rows }}</strong> agenda
+      </span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="border-b border-border font-label text-label-sm uppercase text-slate">
+            <th class="py-3 px-3 w-12">No</th>
+            <th class="py-3 px-3 whitespace-nowrap">Tanggal</th>
+            <th class="py-3 px-3 whitespace-nowrap">Waktu</th>
+            <th class="py-3 px-3 min-w-[200px]">Nama Aktifitas</th>
+            <th class="py-3 px-3 min-w-[260px]">Update Hasil</th>
+            <th class="py-3 px-3 whitespace-nowrap">PIC</th>
+            <th class="py-3 px-3 min-w-[140px]">Keterangan</th>
+            {% if can_edit %}
+            <th class="py-3 px-3 whitespace-nowrap text-right">Aksi</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border font-body text-xs text-on-surface">
+          {% for item in mt['items'] %}
+          <tr data-row="{{ item | tojson | forceescape }}"
+              @click="openRow(JSON.parse($el.dataset.row))"
+              class="hover:bg-surface-subtle/50 transition-colors align-top cursor-pointer">
+            <td class="py-3 px-3 text-slate tabular-nums whitespace-nowrap">{{ mt.page_offset + loop.index }}</td>
+            <td class="py-3 px-3 whitespace-nowrap tabular-nums text-charcoal">{{ item.tanggal }}</td>
+            <td class="py-3 px-3 whitespace-nowrap tabular-nums text-charcoal">{{ item.waktu }}</td>
+            <td class="py-3 px-3 font-medium text-on-surface text-pretty">{{ item.nama_aktifitas }}</td>
+            <td class="py-3 px-3 text-charcoal max-w-md">
+              {% if item.update_hasil %}
+              <div class="whitespace-pre-line line-clamp-3 text-pretty">{{ item.update_hasil }}</div>
+              {% else %}
+              <span class="text-slate italic">Belum ada notulensi</span>
+              {% endif %}
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap text-charcoal">{{ item.pic }}</td>
+            <td class="py-3 px-3 text-slate text-pretty max-w-[180px]">{{ item.keterangan }}</td>
+            {% if can_edit %}
+            <td class="py-3 px-3 whitespace-nowrap text-right" @click.stop>
+              <div class="inline-flex items-center justify-end gap-1">
+                <button type="button"
+                        data-row="{{ item | tojson | forceescape }}"
+                        @click.stop="openEdit(JSON.parse($el.dataset.row))"
+                        title="Edit agenda & notulensi"
+                        aria-label="Edit meeting"
+                        class="w-7 h-7 rounded-full hover:bg-primary-tint text-charcoal hover:text-primary-hover inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">edit</span>
+                </button>
+                <button type="button"
+                        data-row="{{ item | tojson | forceescape }}"
+                        @click.stop="promptDelete(JSON.parse($el.dataset.row))"
+                        title="Hapus agenda ini"
+                        aria-label="Hapus meeting"
+                        class="w-7 h-7 rounded-full hover:bg-danger/10 text-slate hover:text-danger inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">delete</span>
+                </button>
+              </div>
+            </td>
+            {% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if mt.total_pages > 1 %}
+    <div class="px-4 py-3 bg-canvas/50 border-t border-border flex items-center justify-between gap-gutter-sm text-xs">
+      <span class="font-label text-slate tabular-nums">
+        Hal <strong class="text-on-surface font-semibold">{{ mt.page }}</strong> / {{ mt.total_pages }} · {{ mt.total_rows }} agenda
+      </span>
+      <div class="flex items-center gap-1.5">
+        <button type="button"
+                {% if mt.page <= 1 %}disabled{% else %}@click="goToPage({{ mt.page - 1 }})"{% endif %}
+                class="inline-flex items-center gap-0.5 rounded-full border border-border bg-surface hover:bg-surface-subtle px-3 py-1 font-label text-charcoal transition-colors disabled:opacity-40 disabled:pointer-events-none">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_left</span>
+          <span>Prev</span>
+        </button>
+        <button type="button"
+                {% if mt.page >= mt.total_pages %}disabled{% else %}@click="goToPage({{ mt.page + 1 }})"{% endif %}
+                class="inline-flex items-center gap-0.5 rounded-full border border-border bg-surface hover:bg-surface-subtle px-3 py-1 font-label text-charcoal transition-colors disabled:opacity-40 disabled:pointer-events-none">
+          <span>Next</span>
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">chevron_right</span>
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Mobile Vertical Stacked Cards (Zero Horizontal Overflow) -->
+  <div class="md:hidden flex flex-col gap-gutter-sm">
+    {% for item in mt['items'] %}
+    <article data-row="{{ item | tojson | forceescape }}"
+             @click="openRow(JSON.parse($el.dataset.row))"
+             class="bg-surface border border-border rounded-xl p-gutter-md flex flex-col gap-2 cursor-pointer">
+      <div class="flex items-center justify-between gap-gutter-sm text-xs">
+        <span class="font-label text-slate tabular-nums">
+          #{{ mt.page_offset + loop.index }} · {{ item.tanggal }}{% if item.waktu and item.waktu != '-' %} · {{ item.waktu }}{% endif %}
+        </span>
+        {% if item.has_notulen %}
+        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-success/10 text-success font-label font-semibold">Ada Notulen</span>
+        {% else %}
+        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-subtle text-slate font-label font-medium">Menunggu Notulen</span>
+        {% endif %}
+      </div>
+
+      <div>
+        <h3 class="font-title text-label-lg text-on-surface text-pretty">{{ item.nama_aktifitas }}</h3>
+        {% if item.update_hasil %}
+        <p class="font-body text-xs text-charcoal mt-1 whitespace-pre-line line-clamp-3 text-pretty">{{ item.update_hasil }}</p>
+        {% endif %}
+        {% if item.keterangan and item.keterangan != '-' %}
+        <p class="font-body text-xs text-slate mt-1">Ket: {{ item.keterangan }}</p>
+        {% endif %}
+      </div>
+
+      <div class="pt-2 border-t border-border/70 flex items-center justify-between gap-gutter-sm text-xs" @click.stop>
+        <span class="text-charcoal">PIC: <strong class="font-medium">{{ item.pic }}</strong></span>
+        {% if can_edit %}
+        <div class="inline-flex items-center gap-1">
+          <button type="button"
+                  data-row="{{ item | tojson | forceescape }}"
+                  @click.stop="openEdit(JSON.parse($el.dataset.row))"
+                  class="px-2.5 py-1 rounded-full bg-surface-subtle text-charcoal font-label font-medium">Edit</button>
+          <button type="button"
+                  data-row="{{ item | tojson | forceescape }}"
+                  @click.stop="promptDelete(JSON.parse($el.dataset.row))"
+                  class="px-2.5 py-1 rounded-full bg-danger/10 text-danger font-label font-medium">Hapus</button>
+        </div>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+
+    {% if mt.total_pages > 1 %}
+    <div class="flex items-center justify-between pt-2 text-xs">
+      <span class="font-label text-slate tabular-nums">Hal {{ mt.page }} / {{ mt.total_pages }} ({{ mt.total_rows }} agenda)</span>
+      <div class="flex items-center gap-1.5">
+        <button type="button" {% if mt.page <= 1 %}disabled{% else %}@click="goToPage({{ mt.page - 1 }})"{% endif %}
+                class="rounded-full border border-border bg-surface px-3 py-1 font-label text-charcoal disabled:opacity-40">Prev</button>
+        <button type="button" {% if mt.page >= mt.total_pages %}disabled{% else %}@click="goToPage({{ mt.page + 1 }})"{% endif %}
+                class="rounded-full border border-border bg-surface px-3 py-1 font-label text-charcoal disabled:opacity-40">Next</button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="bg-surface border border-border rounded-xl p-gutter-2xl text-center flex flex-col items-center gap-gutter-sm">
+    <span class="material-symbols-outlined text-display-sm text-slate" aria-hidden="true">groups</span>
+    <p class="font-title text-title-md text-on-surface">Belum ada agenda meeting ditemukan</p>
+    <p class="font-body text-label-md text-slate max-w-md">
+      Ubah filter pencarian atau tambahkan agenda meeting baru beserta notulensi Update Hasil.
+    </p>
+  </div>
+  {% endif %}
+</div>
