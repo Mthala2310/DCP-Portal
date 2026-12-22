@@ -1,30 +1,3 @@
-/**
- * ============================================================================
- * DCP PORTAL — GOOGLE APPS SCRIPT BACKEND API (v2.0 — FastAPI Integration)
- * Dept. IT DCP · Divisi IT Application Services (APS) BNI
- * ============================================================================
- * Perubahan dari v1 (WCS Activity Hub):
- *   1. Mendukung autentikasi server-to-server via `api_key` (Script Property
- *      `GAS_API_KEY`) untuk server FastAPI, tanpa menghapus dukungan `token` lama.
- *   2. RBAC tetap dijaga per request menggunakan `actor` dari session FastAPI
- *      (atau `session` dari token cache).
- *   3. `handleGetDashboard_` mendukung filter year="Semua" / "ALL", mengirim
- *      `nextMeeting` dari List Meeting, `promosiDone`, dan `srLastSync`.
- *   4. `handleSaveToDo_` mendukung quick-status update (`inlineField: "status"`)
- *      serta menyimpan tanggal sebagai Date object via `parseDateForSheet_`.
- *   5. Mendukung endpoint opsional `getPublicPortal` dari sheet `_PortalContent`.
- *   6. Mempertahankan 100% parser & formula-preservation 78 sheet asli.
- *
- * CARA UPDATE DEPLOYMENT:
- *   1. Buka Google Sheets -> Extensions -> Apps Script -> paste isi file ini ke Code.gs.
- *   2. Buka Project Settings (ikon roda gigi) -> Script Properties -> tambahkan:
- *        Key   : GAS_API_KEY
- *        Value : (samakan persis dengan nilai GAS_API_KEY di file .env FastAPI)
- *      (Pastikan AUTH_SALT, DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD tetap ada).
- *   3. Klik Deploy -> Manage deployments -> ikon pensil (Edit) -> Version: "New version" -> Deploy.
- * ============================================================================
- */
-
 const CONFIG = {
   APP_NAME: "DCP Portal API",
   APP_VERSION: "2.0.0-dcp",
